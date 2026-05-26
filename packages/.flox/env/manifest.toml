@@ -1,7 +1,6 @@
 schema-version = "1.11.0"
 
 [install]
-gum     = { pkg-path = "gum" }
 python3 = { pkg-path = "python3", version = "~3.11", pkg-group = "python" }
 uv      = { pkg-path = "uv",      version = "~0.9",  pkg-group = "uv" }
 

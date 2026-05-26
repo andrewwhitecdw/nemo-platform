@@ -1192,16 +1192,16 @@
       "include": {
         "environments": [
           {
-            "dir": ".flox/envs/nemo-platform-python"
+            "dir": "packages"
           },
           {
-            "dir": ".flox/envs/nemo-platform-nodejs"
+            "dir": "web"
           },
           {
-            "dir": ".flox/envs/osv-scanner"
+            "dir": "tools/osv-scanner"
           },
           {
-            "dir": ".flox/envs/open-policy-agent"
+            "dir": "tools/open-policy-agent"
           }
         ]
       }
@@ -1211,9 +1211,6 @@
         "manifest": {
           "schema-version": "1.11.0",
           "install": {
-            "gum": {
-              "pkg-path": "gum"
-            },
             "python3": {
               "pkg-path": "python3",
               "pkg-group": "python",
@@ -1238,7 +1235,7 @@
         },
         "name": "nemo-platform-python",
         "descriptor": {
-          "dir": ".flox/envs/nemo-platform-python"
+          "dir": "packages"
         }
       },
       {
@@ -1266,7 +1263,7 @@
         },
         "name": "nemo-platform-nodejs",
         "descriptor": {
-          "dir": ".flox/envs/nemo-platform-nodejs"
+          "dir": "web"
         }
       },
       {
@@ -1282,7 +1279,7 @@
         },
         "name": "osv-scanner",
         "descriptor": {
-          "dir": ".flox/envs/osv-scanner"
+          "dir": "tools/osv-scanner"
         }
       },
       {
@@ -1299,20 +1296,10 @@
         },
         "name": "open-policy-agent",
         "descriptor": {
-          "dir": ".flox/envs/open-policy-agent"
+          "dir": "tools/open-policy-agent"
         }
       }
     ],
-    "warnings": [
-      {
-        "warning": {
-          "Overriding": [
-            "install",
-            "gum"
-          ]
-        },
-        "higher_priority_name": "Current manifest"
-      }
-    ]
+    "warnings": []
   }
 }

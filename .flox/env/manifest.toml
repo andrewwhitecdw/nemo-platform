@@ -22,8 +22,8 @@ common = '''
 
 [include]
 environments = [
-    { dir = ".flox/envs/nemo-platform-python" },
-    { dir = ".flox/envs/nemo-platform-nodejs" },
-    { dir = ".flox/envs/osv-scanner" },
-    { dir = ".flox/envs/open-policy-agent" },
+    { dir = "packages" },
+    { dir = "web" },
+    { dir = "tools/osv-scanner" },
+    { dir = "tools/open-policy-agent" },
 ]
