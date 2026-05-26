@@ -1,26 +1,29 @@
 schema-version = "1.11.0"
 
-
 [install]
-# Python
-python3.pkg-path = "python3"
-uv.pkg-path = "uv"
-uv.version = "~0.9"
-
 # Utilities
+gnumake.pkg-path = "gnumake"
 gnutar.pkg-path = "gnutar"
-
-# Tools
-open-policy-agent.pkg-path = "open-policy-agent"
-open-policy-agent.version = "1.8.0"
-open-policy-agent.pkg-group = "tools"
-osv-scanner.pkg-path = "osv-scanner"
-osv-scanner.pkg-group = "tools"
+gum.pkg-path = "gum"
 
 [vars]
-[hook]
+FOREGROUND="514"
+BORDER_FORGROUND="514"
+BORDER="double"
+ALIGN="center"
+WIDTH="50"
+MARGIN="1 2"
+PADDING="2 4"
+
 [profile]
-[services]
+common = '''
+  gum style "Nemo Platform"
+'''
+
 [include]
-[build]
-[options]
+environments = [
+    { dir = ".flox/envs/nemo-platform-python" },
+    { dir = ".flox/envs/nemo-platform-nodejs" },
+    { dir = ".flox/envs/osv-scanner" },
+    { dir = ".flox/envs/open-policy-agent" },
+]
