@@ -811,7 +811,7 @@ jobs:
             diff.txt
 
   policy-wasm:
-    name: Build OPA policy WASM
+    name: Build OPA policy
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
