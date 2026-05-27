@@ -8,7 +8,7 @@ gum.pkg-path = "gum"
 
 [vars]
 FOREGROUND="514"
-BORDER_FORGROUND="514"
+BORDER_FOREGROUND="514"
 BORDER="double"
 ALIGN="center"
 WIDTH="50"

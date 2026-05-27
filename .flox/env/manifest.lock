@@ -45,7 +45,7 @@
     "vars": {
       "ALIGN": "center",
       "BORDER": "double",
-      "BORDER_FORGROUND": "514",
+      "BORDER_FOREGROUND": "514",
       "FOREGROUND": "514",
       "MARGIN": "1 2",
       "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache",
@@ -57,10 +57,10 @@
       "WIDTH": "50"
     },
     "hook": {
-      "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n\n  gum style \"NodeJS Setup\"\n"
+      "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n\n  gum style \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
     },
     "profile": {
-      "common": "  gum style \"Activating Python venv\"\n  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n\n  # Node Setup\n\n  gum style \"npm install\"\n  pnpm install -C web --frozen-lockfile\n\n  gum style \"Nemo Platform\"\n"
+      "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n\n  gum style \"Nemo Platform\"\n"
     },
     "options": {}
   },
@@ -1182,7 +1182,7 @@
       "vars": {
         "ALIGN": "center",
         "BORDER": "double",
-        "BORDER_FORGROUND": "514",
+        "BORDER_FOREGROUND": "514",
         "FOREGROUND": "514",
         "MARGIN": "1 2",
         "PADDING": "2 4",
@@ -1238,7 +1238,7 @@
             "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n"
           },
           "profile": {
-            "common": "  gum style \"Activating Python venv\"\n  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n"
+            "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n"
           },
           "options": {}
         },
@@ -1269,10 +1269,7 @@
             "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache"
           },
           "hook": {
-            "on-activate": "  gum style \"NodeJS Setup\"\n"
-          },
-          "profile": {
-            "common": "  # Node Setup\n\n  gum style \"npm install\"\n  pnpm install -C web --frozen-lockfile\n"
+            "on-activate": "  gum style \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
           },
           "options": {}
         },

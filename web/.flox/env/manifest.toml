@@ -11,12 +11,5 @@ NPM_CONFIG_STORE_DIR="${FLOX_ENV_CACHE}/npm-cache"
 [hook]
 on-activate = '''
   gum style "NodeJS Setup"
-'''
-
-[profile]
-common = '''
-  # Node Setup
-
-  gum style "npm install"
-  pnpm install -C web --frozen-lockfile
+  pnpm install -C "${FLOX_ENV_PROJECT}/web" --frozen-lockfile
 '''
