@@ -29,9 +29,6 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-env:
-  FLOX_DISABLE_METRICS: "true"
-
 jobs:
   changes:
     name: Detect Path Changes
@@ -817,6 +814,8 @@ jobs:
       - uses: actions/checkout@v6
       - name: Install Deps
         uses: flox/install-flox-action@c94e7e1ab56ae14fe98bae4fd84384fd135f0c2a # v2.4.0 
+        with:
+          disable-metrics: "true"
       - name: Build Policy
         uses: flox/activate-action@410568008895a0f2e09a34bbd9523f8ef1f2d292 # v1.1.0
         with:
@@ -1559,6 +1558,8 @@ jobs:
         uses: actions/checkout@v6
       - name: Install Deps
         uses: flox/install-flox-action@c94e7e1ab56ae14fe98bae4fd84384fd135f0c2a # v2.4.0 
+        with:
+          disable-metrics: "true"
       - name: Policy Test
         uses: flox/activate-action@410568008895a0f2e09a34bbd9523f8ef1f2d292 # v1.1.0
         with:
