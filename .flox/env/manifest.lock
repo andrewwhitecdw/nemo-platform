@@ -56,8 +56,11 @@
       "UV_VENV_SEED": "1",
       "WIDTH": "50"
     },
+    "hook": {
+      "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n\n  gum style \"NodeJS Setup\"\n"
+    },
     "profile": {
-      "common": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n\n  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n\n  # Node Setup\n\n  gum style \"NodeJS Setup\"\n\n  pnpm install -C web --frozen-lockfile\n\n  gum style \"Nemo Platform\"\n"
+      "common": "  gum style \"Activating Python venv\"\n  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n\n  # Node Setup\n\n  gum style \"npm install\"\n  pnpm install -C web --frozen-lockfile\n\n  gum style \"Nemo Platform\"\n"
     },
     "options": {}
   },
@@ -1211,6 +1214,9 @@
         "manifest": {
           "schema-version": "1.11.0",
           "install": {
+            "gum": {
+              "pkg-path": "gum"
+            },
             "python3": {
               "pkg-path": "python3",
               "pkg-group": "python",
@@ -1228,8 +1234,11 @@
             "UV_PROJECT_ENVIRONMENT": "${FLOX_ENV_CACHE}/venv",
             "UV_VENV_SEED": "1"
           },
+          "hook": {
+            "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n"
+          },
           "profile": {
-            "common": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n\n  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n"
+            "common": "  gum style \"Activating Python venv\"\n  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n"
           },
           "options": {}
         },
@@ -1242,6 +1251,9 @@
         "manifest": {
           "schema-version": "1.11.0",
           "install": {
+            "gum": {
+              "pkg-path": "gum"
+            },
             "nodejs": {
               "pkg-path": "nodejs",
               "pkg-group": "nodejs",
@@ -1256,8 +1268,11 @@
           "vars": {
             "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache"
           },
+          "hook": {
+            "on-activate": "  gum style \"NodeJS Setup\"\n"
+          },
           "profile": {
-            "common": "  # Node Setup\n\n  gum style \"NodeJS Setup\"\n\n  pnpm install -C web --frozen-lockfile\n"
+            "common": "  # Node Setup\n\n  gum style \"npm install\"\n  pnpm install -C web --frozen-lockfile\n"
           },
           "options": {}
         },
@@ -1300,6 +1315,25 @@
         }
       }
     ],
-    "warnings": []
+    "warnings": [
+      {
+        "warning": {
+          "Overriding": [
+            "install",
+            "gum"
+          ]
+        },
+        "higher_priority_name": "nemo-platform-nodejs"
+      },
+      {
+        "warning": {
+          "Overriding": [
+            "install",
+            "gum"
+          ]
+        },
+        "higher_priority_name": "Current manifest"
+      }
+    ]
   }
 }

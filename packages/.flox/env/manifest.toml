@@ -1,6 +1,7 @@
 schema-version = "1.11.0"
 
 [install]
+gum.pkg-path = "gum"
 python3 = { pkg-path = "python3", version = "~3.11", pkg-group = "python" }
 uv      = { pkg-path = "uv",      version = "~0.9",  pkg-group = "uv" }
 
@@ -10,8 +11,8 @@ UV_PROJECT_ENVIRONMENT="${FLOX_ENV_CACHE}/venv"
 UV_CACHE_DIR="${FLOX_ENV_CACHE}/uv-cache"
 PYTORCH_DEPS="cpu"
 
-[profile]
-common = '''
+[hook]
+on-activate = '''
   gum style "Python Setup"
 
   if [ ! -d "${UV_PROJECT_ENVIRONMENT}" ]; then 
@@ -19,7 +20,11 @@ common = '''
   fi
 
   uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}
+'''
 
+[profile]
+common = '''
+  gum style "Activating Python venv"
   source "${UV_PROJECT_ENVIRONMENT}/bin/activate"
 
   if [ ! -f .git/hooks/pre-commit ]; then
