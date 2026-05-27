@@ -1549,6 +1549,7 @@ jobs:
           path: summary.md
 
   opa-policy-test:
+    name: Test OPA Policy 
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -1560,7 +1561,6 @@ jobs:
         with:
           dir: ./tools/open-policy-agent
           command: |
-            opa version
             opa test services/core/auth/src/nmp/core/auth/app/policies services/core/auth/src/nmp/core/auth/app/policy_tests services/core/auth/src/nmp/core/auth/assets/static-authz.yaml -v
 
   require-nvskills:
