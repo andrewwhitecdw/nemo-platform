@@ -56,6 +56,7 @@
       "BORDER": "double",
       "BORDER_FOREGROUND": "514",
       "FOREGROUND": "514",
+      "LD_LIBRARY_PATH": "${FLOX_ENV}/lib:${LD_LIBRARY_PATH:-}",
       "MARGIN": "1 2",
       "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache",
       "PADDING": "2 4",
@@ -66,7 +67,7 @@
       "WIDTH": "50"
     },
     "hook": {
-      "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n\n  gum style \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
+      "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n  echo \"libpath: $LD_LIBRARY_PATH\"\n\n  gum style \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
     },
     "profile": {
       "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n\n  gum style \"Nemo Platform\"\n"
@@ -1637,13 +1638,14 @@
             }
           },
           "vars": {
+            "LD_LIBRARY_PATH": "${FLOX_ENV}/lib:${LD_LIBRARY_PATH:-}",
             "PYTORCH_DEPS": "cpu",
             "UV_CACHE_DIR": "${FLOX_ENV_CACHE}/uv-cache",
             "UV_PROJECT_ENVIRONMENT": "${FLOX_ENV_CACHE}/venv",
             "UV_VENV_SEED": "1"
           },
           "hook": {
-            "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n"
+            "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}\n  echo \"libpath: $LD_LIBRARY_PATH\"\n"
           },
           "profile": {
             "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n"

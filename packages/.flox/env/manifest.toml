@@ -8,6 +8,7 @@ python3 = { pkg-path = "python3", version = "~3.11", pkg-group = "python" }
 uv      = { pkg-path = "uv",      version = "~0.9",  pkg-group = "uv" }
 
 [vars]
+LD_LIBRARY_PATH="${FLOX_ENV}/lib:${LD_LIBRARY_PATH:-}"
 UV_VENV_SEED="1"
 UV_PROJECT_ENVIRONMENT="${FLOX_ENV_CACHE}/venv"
 UV_CACHE_DIR="${FLOX_ENV_CACHE}/uv-cache"
@@ -22,6 +23,7 @@ on-activate = '''
   fi
 
   uv sync --frozen --all-packages --extra ${PYTORCH_DEPS}
+  echo "libpath: $LD_LIBRARY_PATH"
 '''
 
 [profile]
