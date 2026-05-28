@@ -2,6 +2,9 @@ schema-version = "1.11.0"
 
 [install]
 gcc-unwrapped.pkg-path = "gcc-unwrapped"
+gcc-unwrapped.systems = ["aarch64-linux", "x86_64-linux"]
+glibc.pkg-path = "glibc"
+glibc.systems = ["aarch64-linux", "x86_64-linux"]
 gum.pkg-path = "gum"
 
 python3 = { pkg-path = "python3", version = "~3.11", pkg-group = "python" }
