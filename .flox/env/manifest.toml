@@ -5,6 +5,8 @@ schema-version = "1.11.0"
 gnumake.pkg-path = "gnumake"
 gnutar.pkg-path = "gnutar"
 gum.pkg-path = "gum"
+findutils.pkg-path = "findutils"
+diffutils.pkg-path = "diffutils"
 
 [vars]
 FOREGROUND="514"
