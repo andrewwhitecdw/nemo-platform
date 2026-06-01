@@ -9,6 +9,7 @@ findutils.pkg-path = "findutils"
 diffutils.pkg-path = "diffutils"
 
 [vars]
+GUM_LOG_MESSAGE_FOREGROUND="514"
 FOREGROUND="514"
 BORDER_FOREGROUND="514"
 BORDER="double"
