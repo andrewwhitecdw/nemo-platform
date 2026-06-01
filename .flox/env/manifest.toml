@@ -15,7 +15,7 @@ BORDER="double"
 ALIGN="center"
 WIDTH="50"
 MARGIN="1 2"
-PADDING="2 4"
+PADDING="1 2"
 
 [profile]
 common = '''
