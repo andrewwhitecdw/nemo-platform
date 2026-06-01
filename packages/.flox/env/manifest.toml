@@ -6,7 +6,7 @@ gum.pkg-path = "gum"
 uv = { pkg-path = "uv",      version = "~0.9",  pkg-group = "uv" }
 
 python311Full = { pkg-path = "python311Full", pkg-group = "python" }
-gcc-unwrapped = { pkg-path = "gcc-unwrapped", systems = ["aarch64-linux", "x86_64-linux"] }
+gcc = { pkg-path = "gcc", systems = ["aarch64-linux", "x86_64-linux"] }
 
 
 [vars]
