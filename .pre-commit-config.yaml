@@ -148,3 +148,15 @@ repos:
       - id: check-merge-conflict
         args:
           - --assume-in-merge
+# Flox
+  - repo: local
+    hooks:
+      - id: flox-include-check
+        name: Flox Include Upgrade
+        entry: bash -c 'flox include upgrade 2>/dev/null'
+        language: system
+        files: .flox/env/manifest.toml
+        pass_filenames: false
+        stages: [pre-commit]
+
+

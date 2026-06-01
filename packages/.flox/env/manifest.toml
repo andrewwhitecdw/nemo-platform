@@ -1,21 +1,15 @@
 schema-version = "1.11.0"
 
 [install]
-#gcc-unwrapped.pkg-path = "gcc-unwrapped"
-#gcc-unwrapped.systems = ["aarch64-linux", "x86_64-linux"]
-#glibc.pkg-path = "glibc"
-#glibc.systems = ["aarch64-linux", "x86_64-linux"]
-
 gum.pkg-path = "gum"
-#gcc.pkg-path = "gcc"
 
 uv = { pkg-path = "uv",      version = "~0.9",  pkg-group = "uv" }
 
 python311Full = { pkg-path = "python311Full", pkg-group = "python" }
+gcc-unwrapped = { pkg-path = "gcc-unwrapped", systems = ["aarch64-linux", "x86_64-linux"] }
 
 
 [vars]
-#LD_LIBRARY_PATH="${FLOX_ENV}/lib:${LD_LIBRARY_PATH:-}"
 UV_VENV_SEED="1"
 UV_PROJECT_ENVIRONMENT="${FLOX_ENV_CACHE}/venv"
 UV_CACHE_DIR="${FLOX_ENV_CACHE}/uv-cache"
