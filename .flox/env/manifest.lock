@@ -9,20 +9,6 @@
       "findutils": {
         "pkg-path": "findutils"
       },
-      "gcc-unwrapped": {
-        "pkg-path": "gcc-unwrapped",
-        "systems": [
-          "aarch64-linux",
-          "x86_64-linux"
-        ]
-      },
-      "glibc": {
-        "pkg-path": "glibc",
-        "systems": [
-          "aarch64-linux",
-          "x86_64-linux"
-        ]
-      },
       "gnumake": {
         "pkg-path": "gnumake"
       },
@@ -51,10 +37,6 @@
         "pkg-group": "pnpm",
         "version": "~10"
       },
-      "python311Full": {
-        "pkg-path": "python311Full",
-        "pkg-group": "python"
-      },
       "uv": {
         "pkg-path": "uv",
         "pkg-group": "uv",
@@ -71,12 +53,14 @@
       "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache",
       "PADDING": "1 2",
       "UV_CACHE_DIR": "${FLOX_ENV_CACHE}/uv-cache",
+      "UV_MANAGED_PYTHON": "1",
       "UV_PROJECT_ENVIRONMENT": "${FLOX_ENV_CACHE}/venv",
+      "UV_PYTHON_INSTALL_DIR": "${FLOX_ENV_CACHE}/python",
       "UV_VENV_SEED": "1",
       "WIDTH": "50"
     },
     "hook": {
-      "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n\n  gum style \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
+      "on-activate": "  echo \"Python Setup\"\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    echo \"Building Python Virtual Environment\"\n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n\n  echo \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
     },
     "profile": {
       "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n\n  gum style \"Nemo Platform\"\n"
@@ -572,136 +556,6 @@
       "priority": 5
     },
     {
-      "attr_path": "python311Full",
-      "broken": false,
-      "derivation": "/nix/store/5xc90l4hzb5fwimcmqwkx154mfpy9wnx-python3-3.11.13.drv",
-      "description": "High-level dynamically-typed programming language",
-      "install_id": "python311Full",
-      "license": "Python-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "name": "python3-3.11.13",
-      "pname": "python311Full",
-      "rev": "8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "rev_count": 852432,
-      "rev_date": "2025-08-27T03:49:43Z",
-      "scrape_date": "2025-08-28T03:26:13.139294Z",
-      "stabilities": [
-        "staging",
-        "unstable",
-        "stable"
-      ],
-      "unfree": false,
-      "version": "python3-3.11.13",
-      "outputs_to_install": [
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/21wx7nisysmrg3ina7lp7a5w6ska2rbc-python3-3.11.13"
-      },
-      "system": "aarch64-darwin",
-      "group": "python",
-      "priority": 5
-    },
-    {
-      "attr_path": "python311Full",
-      "broken": false,
-      "derivation": "/nix/store/44d9l6xf33ywn2dax01k0x3600pn5975-python3-3.11.13.drv",
-      "description": "High-level dynamically-typed programming language",
-      "install_id": "python311Full",
-      "license": "Python-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "name": "python3-3.11.13",
-      "pname": "python311Full",
-      "rev": "8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "rev_count": 852432,
-      "rev_date": "2025-08-27T03:49:43Z",
-      "scrape_date": "2025-08-28T03:34:54.884323Z",
-      "stabilities": [
-        "staging",
-        "unstable",
-        "stable"
-      ],
-      "unfree": false,
-      "version": "python3-3.11.13",
-      "outputs_to_install": [
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "debug": "/nix/store/8vh5r9clxhjvc1r0nf8rjzqj4wmwwpmg-python3-3.11.13-debug",
-        "out": "/nix/store/mnhn2lxw2pkwb91qik4rlwqyqqpg96gk-python3-3.11.13"
-      },
-      "system": "aarch64-linux",
-      "group": "python",
-      "priority": 5
-    },
-    {
-      "attr_path": "python311Full",
-      "broken": false,
-      "derivation": "/nix/store/6hl4ggn8ij71xp0ag5gs6hz3w405d94i-python3-3.11.13.drv",
-      "description": "High-level dynamically-typed programming language",
-      "install_id": "python311Full",
-      "license": "Python-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "name": "python3-3.11.13",
-      "pname": "python311Full",
-      "rev": "8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "rev_count": 852432,
-      "rev_date": "2025-08-27T03:49:43Z",
-      "scrape_date": "2025-08-28T03:44:04.925894Z",
-      "stabilities": [
-        "staging",
-        "unstable",
-        "stable"
-      ],
-      "unfree": false,
-      "version": "python3-3.11.13",
-      "outputs_to_install": [
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "out": "/nix/store/19m9rhgj9j1zcg1q3j4r2bd9y1jh0vpg-python3-3.11.13"
-      },
-      "system": "x86_64-darwin",
-      "group": "python",
-      "priority": 5
-    },
-    {
-      "attr_path": "python311Full",
-      "broken": false,
-      "derivation": "/nix/store/rsgc682hsfqyqdw52vapypdfz729gxqg-python3-3.11.13.drv",
-      "description": "High-level dynamically-typed programming language",
-      "install_id": "python311Full",
-      "license": "Python-2.0",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "name": "python3-3.11.13",
-      "pname": "python311Full",
-      "rev": "8a6d5427d99ec71c64f0b93d45778c889005d9c2",
-      "rev_count": 852432,
-      "rev_date": "2025-08-27T03:49:43Z",
-      "scrape_date": "2025-08-28T03:51:55.786210Z",
-      "stabilities": [
-        "staging",
-        "unstable",
-        "stable"
-      ],
-      "unfree": false,
-      "version": "python3-3.11.13",
-      "outputs_to_install": [
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "debug": "/nix/store/rr2adfxzjbkzakzjbjjvc3xi2yvcqshr-python3-3.11.13-debug",
-        "out": "/nix/store/y3kf2zx3a1d5gii8zaf9k19mh4qjzql0-python3-3.11.13"
-      },
-      "system": "x86_64-linux",
-      "group": "python",
-      "priority": 5
-    },
-    {
       "attr_path": "diffutils",
       "broken": false,
       "derivation": "/nix/store/a4idiq74cs37nrckg8fvqn436l1jli0k-diffutils-3.12.drv",
@@ -952,154 +806,6 @@
         "info": "/nix/store/mc65clwg5q361fa9614ryvmhl3yqradh-findutils-4.10.0-info",
         "locate": "/nix/store/fcid2ld7f37q6h1rknkrv80302is8c0y-findutils-4.10.0-locate",
         "out": "/nix/store/c1cjgg6p8m8fssivzrc2p13mwwml3p3v-findutils-4.10.0"
-      },
-      "system": "x86_64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "gcc-unwrapped",
-      "broken": false,
-      "derivation": "/nix/store/2j1pd3hiablk96q12z214c5d4hz4i93n-gcc-15.2.0.drv",
-      "description": "GNU Compiler Collection, version 15.2.0",
-      "install_id": "gcc-unwrapped",
-      "license": "GPL-3.0-or-later",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "name": "gcc-15.2.0",
-      "pname": "gcc-unwrapped",
-      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "rev_count": 1004030,
-      "rev_date": "2026-05-23T18:24:25Z",
-      "scrape_date": "2026-05-26T07:34:27.446099Z",
-      "stabilities": [
-        "staging",
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "15.2.0",
-      "outputs_to_install": [
-        "man",
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "checksum": "/nix/store/69ajjqz4gcgwc5zhhbdjgx9hygn6p1gp-gcc-15.2.0-checksum",
-        "info": "/nix/store/ms1cpdz5nl0l93p0r5m28nvrzwg4ivf0-gcc-15.2.0-info",
-        "lib": "/nix/store/7a3zsvzzm9ki2r3w2cl0mx12zjicinkj-gcc-15.2.0-lib",
-        "libgcc": "/nix/store/l5ypyhyv1df633ldrdj8fyhnxaqqw6s7-gcc-15.2.0-libgcc",
-        "man": "/nix/store/w6hhfc64qc2n51kds1ki5nlylrypkrkd-gcc-15.2.0-man",
-        "out": "/nix/store/hy0wk8hisvsiql18i7v8qrvzkcagz1nc-gcc-15.2.0"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "gcc-unwrapped",
-      "broken": false,
-      "derivation": "/nix/store/vp409v6lb83p243hmv8wgdmiaj7ivq6h-gcc-15.2.0.drv",
-      "description": "GNU Compiler Collection, version 15.2.0",
-      "install_id": "gcc-unwrapped",
-      "license": "GPL-3.0-or-later",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "name": "gcc-15.2.0",
-      "pname": "gcc-unwrapped",
-      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "rev_count": 1004030,
-      "rev_date": "2026-05-23T18:24:25Z",
-      "scrape_date": "2026-05-26T08:32:52.651819Z",
-      "stabilities": [
-        "staging",
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "15.2.0",
-      "outputs_to_install": [
-        "man",
-        "out",
-        "out"
-      ],
-      "outputs": {
-        "checksum": "/nix/store/x37x98ygrwmp439bf5ilmrvgzz7lpjzl-gcc-15.2.0-checksum",
-        "info": "/nix/store/ppv8h4xawrqpnqhrdimk8xg9wwlfxxp5-gcc-15.2.0-info",
-        "lib": "/nix/store/chqq8mpmpyfi9kgsngya71akv5xicn03-gcc-15.2.0-lib",
-        "libgcc": "/nix/store/xyikkpwkyxx6syba3kfrr0h67ig5hwmn-gcc-15.2.0-libgcc",
-        "man": "/nix/store/b1p9a901ds4wck8n1pd76vxnjm34sfap-gcc-15.2.0-man",
-        "out": "/nix/store/qxaq7jz61a6zkr2mq49i0zvqip2m2jj8-gcc-15.2.0"
-      },
-      "system": "x86_64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "glibc",
-      "broken": false,
-      "derivation": "/nix/store/8pmd7i2qmg9lj6nvl2ars44947dapnyn-glibc-2.42-61.drv",
-      "description": "GNU C Library",
-      "install_id": "glibc",
-      "license": "LGPL-2.0-or-later",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "name": "glibc-2.42-61",
-      "pname": "glibc",
-      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "rev_count": 1004030,
-      "rev_date": "2026-05-23T18:24:25Z",
-      "scrape_date": "2026-05-26T07:34:27.685964Z",
-      "stabilities": [
-        "staging",
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "2.42-61",
-      "outputs_to_install": [
-        "bin",
-        "bin"
-      ],
-      "outputs": {
-        "bin": "/nix/store/z1nc673qnmvbqxqwv93pfhc956vcfvyk-glibc-2.42-61-bin",
-        "debug": "/nix/store/xq79pkgs6m7ww54ddqsd1i86xawzgcrv-glibc-2.42-61-debug",
-        "dev": "/nix/store/11azz9spqc81walgg0mq9wjxrgbi4xqz-glibc-2.42-61-dev",
-        "getent": "/nix/store/4iw5j5yf5982bi3w8406787572gixki8-glibc-2.42-61-getent",
-        "out": "/nix/store/1bdzriipn18184zpwh2lfdabk2gqcgxn-glibc-2.42-61",
-        "static": "/nix/store/q98qshrf9k4f1jm9y80j0l2s2ff32fhd-glibc-2.42-61-static"
-      },
-      "system": "aarch64-linux",
-      "group": "toplevel",
-      "priority": 5
-    },
-    {
-      "attr_path": "glibc",
-      "broken": false,
-      "derivation": "/nix/store/3rx2w7lxnr0ndimg0mavnb4klbm04amd-glibc-2.42-61.drv",
-      "description": "GNU C Library",
-      "install_id": "glibc",
-      "license": "LGPL-2.0-or-later",
-      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "name": "glibc-2.42-61",
-      "pname": "glibc",
-      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
-      "rev_count": 1004030,
-      "rev_date": "2026-05-23T18:24:25Z",
-      "scrape_date": "2026-05-26T08:32:52.905623Z",
-      "stabilities": [
-        "staging",
-        "unstable"
-      ],
-      "unfree": false,
-      "version": "2.42-61",
-      "outputs_to_install": [
-        "bin",
-        "bin",
-        "bin",
-        "bin"
-      ],
-      "outputs": {
-        "bin": "/nix/store/bsh7n2nx8ndmm1mmww6v2h4851nalj13-glibc-2.42-61-bin",
-        "debug": "/nix/store/064aav9qq5cszj4vw0q9z35pf9mjrj5w-glibc-2.42-61-debug",
-        "dev": "/nix/store/15h9askp4k1lx44d9871wid23j2a8ijp-glibc-2.42-61-dev",
-        "getent": "/nix/store/nacdc243fq2l9csjcbb1d2pzb14pfq8b-glibc-2.42-61-getent",
-        "out": "/nix/store/57iz36553175g3178pvxjij8z5rcsd4n-glibc-2.42-61",
-        "static": "/nix/store/b5qr6vlws4ifz9y5b98rn08iif41imv8-glibc-2.42-61-static"
       },
       "system": "x86_64-linux",
       "group": "toplevel",
@@ -1668,27 +1374,6 @@
         "manifest": {
           "schema-version": "1.11.0",
           "install": {
-            "gcc-unwrapped": {
-              "pkg-path": "gcc-unwrapped",
-              "systems": [
-                "aarch64-linux",
-                "x86_64-linux"
-              ]
-            },
-            "glibc": {
-              "pkg-path": "glibc",
-              "systems": [
-                "aarch64-linux",
-                "x86_64-linux"
-              ]
-            },
-            "gum": {
-              "pkg-path": "gum"
-            },
-            "python311Full": {
-              "pkg-path": "python311Full",
-              "pkg-group": "python"
-            },
             "uv": {
               "pkg-path": "uv",
               "pkg-group": "uv",
@@ -1697,11 +1382,13 @@
           },
           "vars": {
             "UV_CACHE_DIR": "${FLOX_ENV_CACHE}/uv-cache",
+            "UV_MANAGED_PYTHON": "1",
             "UV_PROJECT_ENVIRONMENT": "${FLOX_ENV_CACHE}/venv",
+            "UV_PYTHON_INSTALL_DIR": "${FLOX_ENV_CACHE}/python",
             "UV_VENV_SEED": "1"
           },
           "hook": {
-            "on-activate": "  gum style \"Python Setup\"\n\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n"
+            "on-activate": "  echo \"Python Setup\"\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    echo \"Building Python Virtual Environment\"\n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n"
           },
           "profile": {
             "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n"
@@ -1717,9 +1404,6 @@
         "manifest": {
           "schema-version": "1.11.0",
           "install": {
-            "gum": {
-              "pkg-path": "gum"
-            },
             "nodejs": {
               "pkg-path": "nodejs",
               "pkg-group": "nodejs",
@@ -1735,7 +1419,7 @@
             "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache"
           },
           "hook": {
-            "on-activate": "  gum style \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
+            "on-activate": "  echo \"NodeJS Setup\"\n  pnpm install -C \"${FLOX_ENV_PROJECT}/web\" --frozen-lockfile\n"
           },
           "options": {}
         },
@@ -1778,25 +1462,6 @@
         }
       }
     ],
-    "warnings": [
-      {
-        "warning": {
-          "Overriding": [
-            "install",
-            "gum"
-          ]
-        },
-        "higher_priority_name": "nemo-platform-nodejs"
-      },
-      {
-        "warning": {
-          "Overriding": [
-            "install",
-            "gum"
-          ]
-        },
-        "higher_priority_name": "Current manifest"
-      }
-    ]
+    "warnings": []
   }
 }

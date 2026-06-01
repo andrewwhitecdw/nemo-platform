@@ -1,24 +1,20 @@
 schema-version = "1.11.0"
 
 [install]
-gum.pkg-path = "gum"
-
-uv = { pkg-path = "uv",      version = "~0.9",  pkg-group = "uv" }
-
-python311Full = { pkg-path = "python311Full", pkg-group = "python" }
-gcc-unwrapped = { pkg-path = "gcc-unwrapped", systems = ["aarch64-linux", "x86_64-linux"] }
-glibc = { pkg-path = "glibc", systems = ["aarch64-linux", "x86_64-linux"] }
+uv = { pkg-path = "uv", version = "~0.9", pkg-group = "uv" }
 
 [vars]
 UV_VENV_SEED="1"
-UV_PROJECT_ENVIRONMENT="${FLOX_ENV_CACHE}/venv"
+UV_MANAGED_PYTHON="1"
 UV_CACHE_DIR="${FLOX_ENV_CACHE}/uv-cache"
+UV_PROJECT_ENVIRONMENT="${FLOX_ENV_CACHE}/venv"
+UV_PYTHON_INSTALL_DIR="${FLOX_ENV_CACHE}/python"
 
 [hook]
 on-activate = '''
-  gum style "Python Setup"
-
+  echo "Python Setup"
   if [ ! -d "${UV_PROJECT_ENVIRONMENT}" ]; then 
+    echo "Building Python Virtual Environment"
     uv venv
   fi
 
