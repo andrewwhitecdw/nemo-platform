@@ -9,6 +9,7 @@ NPM_CONFIG_STORE_DIR="${FLOX_ENV_CACHE}/npm-cache"
 
 [hook]
 on-activate = '''
-  echo "NodeJS Setup"
+  echo "NodeJS Setup... Starting"
   pnpm install -C "${FLOX_ENV_PROJECT}/web" --frozen-lockfile
+  echo "NodeJS Setup... Complete"
 '''

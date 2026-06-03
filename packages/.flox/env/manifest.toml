@@ -12,13 +12,14 @@ UV_PYTHON_INSTALL_DIR="${FLOX_ENV_CACHE}/python"
 
 [hook]
 on-activate = '''
-  echo "Python Setup"
+  echo "Python Setup... Starting"
   if [ ! -d "${UV_PROJECT_ENVIRONMENT}" ]; then 
     echo "Building Python Virtual Environment"
     uv venv
   fi
 
   uv sync --frozen --all-packages
+  echo "Python Setup... Complete"
 '''
 
 [profile]

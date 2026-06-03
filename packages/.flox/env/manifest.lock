@@ -17,7 +17,7 @@
       "UV_VENV_SEED": "1"
     },
     "hook": {
-      "on-activate": "  echo \"Python Setup\"\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    echo \"Building Python Virtual Environment\"\n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n"
+      "on-activate": "  echo \"Python Setup... Starting\"\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    echo \"Building Python Virtual Environment\"\n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n  echo \"Python Setup... Complete\"\n"
     },
     "profile": {
       "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n\n  if [ ! -f .git/hooks/pre-commit ]; then\n    pre-commit install\n  fi\n"
