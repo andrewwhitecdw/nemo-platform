@@ -5,6 +5,7 @@ schema-version = "1.11.0"
 [include]
 environments = [
     { dir = "../common" },
+    { dir = "../osv-scanner" },
     { dir = "../../packages" },
     { dir = "../../web" },
 ]

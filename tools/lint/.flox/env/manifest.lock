@@ -23,6 +23,10 @@
         "pkg-group": "nodejs",
         "version": "~22"
       },
+      "osv-scanner": {
+        "pkg-path": "osv-scanner",
+        "pkg-group": "osv-scanner"
+      },
       "pnpm": {
         "pkg-path": "pnpm",
         "pkg-group": "pnpm",
@@ -184,6 +188,122 @@
       },
       "system": "x86_64-linux",
       "group": "nodejs",
+      "priority": 5
+    },
+    {
+      "attr_path": "osv-scanner",
+      "broken": false,
+      "derivation": "/nix/store/czavc3ilssf2mjda5mdjwjzkd6zvx9w1-osv-scanner-2.3.3.drv",
+      "description": "Vulnerability scanner written in Go which uses the data provided by https://osv.dev",
+      "install_id": "osv-scanner",
+      "license": "Apache-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "name": "osv-scanner-2.3.3",
+      "pname": "osv-scanner",
+      "rev": "331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "rev_count": 1008282,
+      "rev_date": "2026-05-31T16:09:29Z",
+      "scrape_date": "2026-06-02T08:56:10.434684Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "2.3.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/am9aiwrj5f4nzynxjl737b7fqlqhzgm6-osv-scanner-2.3.3"
+      },
+      "system": "aarch64-darwin",
+      "group": "osv-scanner",
+      "priority": 5
+    },
+    {
+      "attr_path": "osv-scanner",
+      "broken": false,
+      "derivation": "/nix/store/9bb666v2mi1k9g7g55izlpi33rlk4ngz-osv-scanner-2.3.3.drv",
+      "description": "Vulnerability scanner written in Go which uses the data provided by https://osv.dev",
+      "install_id": "osv-scanner",
+      "license": "Apache-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "name": "osv-scanner-2.3.3",
+      "pname": "osv-scanner",
+      "rev": "331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "rev_count": 1008282,
+      "rev_date": "2026-05-31T16:09:29Z",
+      "scrape_date": "2026-06-02T09:41:06.878785Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "2.3.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/p0bf3z05214l3iw89aqdfanjb0jw5yis-osv-scanner-2.3.3"
+      },
+      "system": "aarch64-linux",
+      "group": "osv-scanner",
+      "priority": 5
+    },
+    {
+      "attr_path": "osv-scanner",
+      "broken": false,
+      "derivation": "/nix/store/cqx9rvyqijpj0aqfr1va4bxmpa7qjmwb-osv-scanner-2.3.3.drv",
+      "description": "Vulnerability scanner written in Go which uses the data provided by https://osv.dev",
+      "install_id": "osv-scanner",
+      "license": "Apache-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "name": "osv-scanner-2.3.3",
+      "pname": "osv-scanner",
+      "rev": "331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "rev_count": 1008282,
+      "rev_date": "2026-05-31T16:09:29Z",
+      "scrape_date": "2026-06-02T10:25:18.495361Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "2.3.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/s7cgy1q0fr5km9ll9z1wib93jwd3hc4d-osv-scanner-2.3.3"
+      },
+      "system": "x86_64-darwin",
+      "group": "osv-scanner",
+      "priority": 5
+    },
+    {
+      "attr_path": "osv-scanner",
+      "broken": false,
+      "derivation": "/nix/store/c87vr3c8k1mq677sw42r9g7fzxjmdffd-osv-scanner-2.3.3.drv",
+      "description": "Vulnerability scanner written in Go which uses the data provided by https://osv.dev",
+      "install_id": "osv-scanner",
+      "license": "Apache-2.0",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "name": "osv-scanner-2.3.3",
+      "pname": "osv-scanner",
+      "rev": "331800de5053fcebacf6813adb5db9c9dca22a0c",
+      "rev_count": 1008282,
+      "rev_date": "2026-05-31T16:09:29Z",
+      "scrape_date": "2026-06-02T11:07:32.467263Z",
+      "stabilities": [
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "2.3.3",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/17cjnz5lw33g5qlx01xhfdwzdxj4qnqf-osv-scanner-2.3.3"
+      },
+      "system": "x86_64-linux",
+      "group": "osv-scanner",
       "priority": 5
     },
     {
@@ -1060,6 +1180,9 @@
             "dir": "../common"
           },
           {
+            "dir": "../osv-scanner"
+          },
+          {
             "dir": "../../packages"
           },
           {
@@ -1105,6 +1228,22 @@
         "name": "common",
         "descriptor": {
           "dir": "../common"
+        }
+      },
+      {
+        "manifest": {
+          "schema-version": "1.11.0",
+          "install": {
+            "osv-scanner": {
+              "pkg-path": "osv-scanner",
+              "pkg-group": "osv-scanner"
+            }
+          },
+          "options": {}
+        },
+        "name": "osv-scanner",
+        "descriptor": {
+          "dir": "../osv-scanner"
         }
       },
       {
