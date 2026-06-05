@@ -777,6 +777,7 @@ jobs:
         env:
           CI_PROJECT_DIR: ${{ github.workspace }}
         with:
+          dir: ./tools/lint
           command: |
             ./tools/lint/lint-all.sh
       - name: Upload lint artifacts

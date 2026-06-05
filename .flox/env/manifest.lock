@@ -1321,39 +1321,15 @@
   "compose": {
     "composer": {
       "schema-version": "1.11.0",
-      "install": {
-        "diffutils": {
-          "pkg-path": "diffutils"
-        },
-        "findutils": {
-          "pkg-path": "findutils"
-        },
-        "gnumake": {
-          "pkg-path": "gnumake"
-        },
-        "gnutar": {
-          "pkg-path": "gnutar"
-        },
-        "gum": {
-          "pkg-path": "gum"
-        }
-      },
-      "vars": {
-        "ALIGN": "center",
-        "BORDER": "double",
-        "BORDER_FOREGROUND": "514",
-        "FOREGROUND": "514",
-        "GUM_LOG_MESSAGE_FOREGROUND": "514",
-        "MARGIN": "1 2",
-        "PADDING": "1 2",
-        "WIDTH": "50"
-      },
       "profile": {
         "common": "  gum style \"Nemo Platform\"\n"
       },
       "options": {},
       "include": {
         "environments": [
+          {
+            "dir": "tools/common"
+          },
           {
             "dir": "packages"
           },
@@ -1370,6 +1346,44 @@
       }
     },
     "include": [
+      {
+        "manifest": {
+          "schema-version": "1.11.0",
+          "install": {
+            "diffutils": {
+              "pkg-path": "diffutils"
+            },
+            "findutils": {
+              "pkg-path": "findutils"
+            },
+            "gnumake": {
+              "pkg-path": "gnumake"
+            },
+            "gnutar": {
+              "pkg-path": "gnutar"
+            },
+            "gum": {
+              "pkg-path": "gum"
+            }
+          },
+          "vars": {
+            "ALIGN": "center",
+            "BORDER": "double",
+            "BORDER_FOREGROUND": "514",
+            "FOREGROUND": "514",
+            "GUM_LOG_MESSAGE_FOREGROUND": "514",
+            "MARGIN": "1 2",
+            "PADDING": "1 2",
+            "WIDTH": "50"
+          },
+          "profile": {},
+          "options": {}
+        },
+        "name": "common",
+        "descriptor": {
+          "dir": "tools/common"
+        }
+      },
       {
         "manifest": {
           "schema-version": "1.11.0",

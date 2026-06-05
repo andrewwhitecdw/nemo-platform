@@ -1,0 +1,10 @@
+schema-version = "1.11.0"
+
+[profile]
+
+[include]
+environments = [
+    { dir = "../common" },
+    { dir = "../../packages" },
+    { dir = "../../web" },
+]
