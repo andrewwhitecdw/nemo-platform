@@ -3,9 +3,14 @@ schema-version = "1.11.0"
 [install]
 
 [vars]
+PROJECT_DIR="."
 
 [profile]
 common = '''
+  if [ ! -f .git/hooks/pre-commit ]; then
+    pre-commit install
+  fi
+
   gum style "Nemo Platform"
 '''
 

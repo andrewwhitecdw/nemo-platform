@@ -5,11 +5,12 @@ nodejs = { pkg-path = "nodejs", version = "~22", pkg-group = "nodejs" }
 pnpm   = { pkg-path = "pnpm",   version = "~10", pkg-group = "pnpm" }
 
 [vars]
+PROJECT_DIR=".."
 NPM_CONFIG_STORE_DIR="${FLOX_ENV_CACHE}/npm-cache"
 
 [hook]
 on-activate = '''
   echo "NodeJS Setup... Starting"
-  pnpm install -C "${FLOX_ENV_PROJECT}/web" --frozen-lockfile
+  pnpm install -C "${PROJECT_DIR}/web" --frozen-lockfile
   echo "NodeJS Setup... Complete"
 '''

@@ -1,5 +1,8 @@
 schema-version = "1.11.0"
 
+[vars]
+PROJECT_DIR="../.."
+
 [profile]
 
 [include]
