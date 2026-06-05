@@ -3,7 +3,6 @@ schema-version = "1.11.0"
 [install]
 
 [vars]
-PROJECT_DIR="."
 
 [profile]
 common = '''

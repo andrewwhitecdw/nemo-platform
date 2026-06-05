@@ -47,7 +47,6 @@
       "MARGIN": "1 2",
       "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache",
       "PADDING": "1 2",
-      "PROJECT_DIR": "../..",
       "UV_CACHE_DIR": "${FLOX_ENV_CACHE}/uv-cache",
       "UV_MANAGED_PYTHON": "1",
       "UV_PROJECT_ENVIRONMENT": "${FLOX_ENV_CACHE}/venv",
@@ -56,7 +55,7 @@
       "WIDTH": "50"
     },
     "hook": {
-      "on-activate": "  echo \"Python Setup... Starting\"\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    echo \"Building Python Virtual Environment\"\n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n  echo \"Python Setup... Complete\"\n\n  echo \"NodeJS Setup... Starting\"\n  pnpm install -C \"${PROJECT_DIR}/web\" --frozen-lockfile\n  echo \"NodeJS Setup... Complete\"\n"
+      "on-activate": "  echo \"Python Setup... Starting\"\n  if [ ! -d \"${UV_PROJECT_ENVIRONMENT}\" ]; then \n    echo \"Building Python Virtual Environment\"\n    uv venv\n  fi\n\n  uv sync --frozen --all-packages\n  echo \"Python Setup... Complete\"\n\n  echo \"NodeJS Setup... Starting\"\n  echo \"Current Directory: $(pwd)\"\n  pnpm install -C \"./web\" --frozen-lockfile\n  echo \"NodeJS Setup... Complete\"\n"
     },
     "profile": {
       "common": "  source \"${UV_PROJECT_ENVIRONMENT}/bin/activate\"\n"
@@ -1173,9 +1172,6 @@
   "compose": {
     "composer": {
       "schema-version": "1.11.0",
-      "vars": {
-        "PROJECT_DIR": "../.."
-      },
       "profile": {},
       "options": {},
       "include": {
@@ -1299,7 +1295,7 @@
             "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache"
           },
           "hook": {
-            "on-activate": "  echo \"NodeJS Setup... Starting\"\n  pnpm install -C \"${PROJECT_DIR}/web\" --frozen-lockfile\n  echo \"NodeJS Setup... Complete\"\n"
+            "on-activate": "  echo \"NodeJS Setup... Starting\"\n  echo \"Current Directory: $(pwd)\"\n  pnpm install -C \"./web\" --frozen-lockfile\n  echo \"NodeJS Setup... Complete\"\n"
           },
           "options": {}
         },

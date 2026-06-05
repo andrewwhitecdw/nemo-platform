@@ -15,11 +15,10 @@
       }
     },
     "vars": {
-      "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache",
-      "PROJECT_DIR": ".."
+      "NPM_CONFIG_STORE_DIR": "${FLOX_ENV_CACHE}/npm-cache"
     },
     "hook": {
-      "on-activate": "  echo \"NodeJS Setup... Starting\"\n  pnpm install -C \"${PROJECT_DIR}/web\" --frozen-lockfile\n  echo \"NodeJS Setup... Complete\"\n"
+      "on-activate": "  echo \"NodeJS Setup... Starting\"\n  echo \"Current Directory: $(pwd)\"\n  pnpm install -C \"./web\" --frozen-lockfile\n  echo \"NodeJS Setup... Complete\"\n"
     },
     "options": {}
   },
