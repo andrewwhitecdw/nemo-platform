@@ -801,9 +801,10 @@ jobs:
     name: Build OPA policy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - name: Checkout code
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - name: Install Deps
-        uses: flox/install-flox-action@c94e7e1ab56ae14fe98bae4fd84384fd135f0c2a # v2.4.0 
+        uses: flox/install-flox-action@c94e7e1ab56ae14fe98bae4fd84384fd135f0c2a # v2.4.0
         with:
           disable-metrics: "true"
       - name: Build Policy
@@ -1541,7 +1542,7 @@ jobs:
           path: summary.md
 
   opa-policy-test:
-    name: Test OPA Policy 
+    name: Test OPA Policy
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
