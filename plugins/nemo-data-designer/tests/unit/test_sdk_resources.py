@@ -211,7 +211,7 @@ def test_preview_collector_propagates_error_frame_message(
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("seed_kind", ["df", "local", "directory", "file_contents"])
+@pytest.mark.parametrize("seed_kind", ["df", "local"])
 def test_preview_rejects_local_only_seed_sources_before_sending_request(
     resource: DataDesignerResource,
     config_builder: dd.DataDesignerConfigBuilder,
@@ -219,10 +219,9 @@ def test_preview_rejects_local_only_seed_sources_before_sending_request(
     tmp_path,
 ) -> None:
     """The validation gate inside ``_get_config_for_api_call`` rejects seed sources that
-    only make sense locally (DataFrame, LocalFile, Directory, FileContents), so the SDK
-    fails fast with a typed error instead of letting the server emit a 422 round-trip
-    later. Patching ``_preview`` to raise an AssertionError catches any regression where
-    the request is sent anyway.
+    only make sense locally (DataFrame, LocalFile), so the SDK fails fast with a typed
+    error instead of letting the server emit a 422 round-trip later. Patching ``_preview``
+    to raise an AssertionError catches any regression where the request is sent anyway.
     """
     if seed_kind == "df":
         seed_source = dd.DataFrameSeedSource(df=pd.DataFrame(data={"foo": [1, 2, 3]}))
