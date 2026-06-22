@@ -23,6 +23,7 @@ from data_designer.engine.secret_resolver import (
 )
 from data_designer_nemo.errors import NDDError
 from data_designer_nemo.fileset_file_seed_reader import FilesetFileSeedReader
+from data_designer_nemo.fileset_filesystem_provider import FilesetFileSystemProvider
 from data_designer_nemo.model_provider import (
     make_local_first_model_provider_registry,
     make_model_provider_registry,
@@ -113,6 +114,7 @@ class RemoteDataDesignerContext:
     def __init__(self, sdk: AsyncNeMoPlatform | NeMoPlatform, workspace: str):
         self._sdk = sdk
         self._workspace = workspace
+        self._validated_filesystem_roots: set[str] = set()
 
     def get_secret_resolver(self) -> SecretResolver:
         return NMPSecretResolver(self._sdk, self._workspace)
@@ -130,7 +132,8 @@ class RemoteDataDesignerContext:
         except NDDError as e:
             errors.append(e)
         try:
-            await validate_seed(config, self._workspace, sdk)
+            if validated_root := await validate_seed(config, self._workspace, sdk):
+                self._validated_filesystem_roots.add(validated_root)
         except NDDError as e:
             errors.append(e)
         try:
@@ -141,9 +144,16 @@ class RemoteDataDesignerContext:
         return errors
 
     def get_seed_readers(self) -> list[SeedReader]:
+        provider = FilesetFileSystemProvider(
+            self._sdk,
+            workspace=self._workspace,
+            validated_roots=self._validated_filesystem_roots,
+        )
         return [
             HuggingFaceSeedReader(),
             FilesetFileSeedReader(self._sdk),
+            DirectorySeedReader(fs_provider=provider),
+            FileContentsSeedReader(fs_provider=provider),
         ]
 
     def get_person_reader(self) -> PersonReader:

@@ -1,0 +1,63 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+from pathlib import PurePosixPath
+
+from data_designer.engine.resources.seed_reader import (
+    SeedReaderConfigError,
+    SeedReaderError,
+    SeedReaderFileSystemContext,
+)
+from data_designer_nemo.sdk_translation import async_to_sync_sdk
+from fsspec.implementations.dirfs import DirFileSystem
+from nemo_platform import AsyncNeMoPlatform, NeMoPlatform
+from nemo_platform.filesets import FilesetFileSystem, FilesetPathError, build_fileset_ref, parse_fileset_ref
+
+
+class FilesetFileSystemProvider:
+    """Filesystem provider that roots directory-style seed readers in a fileset."""
+
+    def __init__(
+        self,
+        sdk: NeMoPlatform | AsyncNeMoPlatform,
+        *,
+        workspace: str,
+        validated_roots: set[str] | None = None,
+    ) -> None:
+        if isinstance(sdk, AsyncNeMoPlatform):
+            sdk = async_to_sync_sdk(sdk)
+        self._sdk = sdk
+        self._workspace = workspace
+        self._validated_roots = set() if validated_roots is None else validated_roots
+
+    def create_context(self, *, runtime_path: str) -> SeedReaderFileSystemContext:
+        root = self._canonical_root(runtime_path)
+        rooted_fs = DirFileSystem(path=root, fs=FilesetFileSystem(self._sdk))
+        return SeedReaderFileSystemContext(fs=rooted_fs, root_path=PurePosixPath(root))
+
+    def ensure_root_exists(self, *, runtime_path: str) -> None:
+        workspace, fileset, fragment = self._parse(runtime_path)
+        root = build_fileset_ref(fragment, workspace=workspace, fileset=fileset)
+        if root in self._validated_roots:
+            return
+
+        fs = FilesetFileSystem(self._sdk)
+        if fs.exists(root):
+            self._validated_roots.add(root)
+            return
+
+        fileset_root = build_fileset_ref("", workspace=workspace, fileset=fileset)
+        fully_qualified_fileset_name = f"{workspace}/{fileset}"
+        if not fs.exists(fileset_root):
+            raise SeedReaderConfigError(f"🛑 Fileset {fully_qualified_fileset_name!r} not found.")
+        raise SeedReaderConfigError(f"🛑 Path {fragment!r} not found in fileset {fully_qualified_fileset_name!r}.")
+
+    def _canonical_root(self, runtime_path: str) -> str:
+        workspace, fileset, fragment = self._parse(runtime_path)
+        return build_fileset_ref(fragment, workspace=workspace, fileset=fileset)
+
+    def _parse(self, runtime_path: str) -> tuple[str, str, str]:
+        try:
+            return parse_fileset_ref(runtime_path, workspace_fallback=self._workspace)
+        except FilesetPathError as error:
+            raise SeedReaderError(f"🛑 Invalid fileset seed source path {runtime_path!r}: {error}") from error

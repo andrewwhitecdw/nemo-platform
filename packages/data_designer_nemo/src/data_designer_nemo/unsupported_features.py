@@ -6,10 +6,11 @@ from typing import Any
 import data_designer.config as dd
 from data_designer_nemo.errors import NDDInvalidConfigError
 
-_SUPPORTED_SEED_TYPES = {"hf", "nmp"}
+_SUPPORTED_SEED_TYPES = {"directory", "file_contents", "hf", "nmp"}
 _UNSUPPORTED_SEED_TYPES_MESSAGE = (
     "The NeMo Platform Data Designer service only supports seed data from HuggingFace "
-    "(seed_type=hf) or the Files service (seed_type=nmp)."
+    "or the NeMo Platform Files service (FilesetFile, Directory, or FileContents seed sources "
+    "referencing fileset paths). Upload your data to the Files service, adjust your config, and try again."
 )
 _DATAFRAME_SEED_TYPE = "df"
 _DATAFRAME_SEED_TYPE_MESSAGE = (
