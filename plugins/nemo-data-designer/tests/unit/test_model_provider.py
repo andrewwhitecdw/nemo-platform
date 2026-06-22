@@ -28,4 +28,3 @@ def test_null_registry() -> None:
     registry = make_null_registry()
 
     assert len(registry.providers) == 1
-    assert registry.default == "no-op"

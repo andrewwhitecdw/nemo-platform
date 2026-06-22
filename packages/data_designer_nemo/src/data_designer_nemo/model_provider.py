@@ -54,7 +54,6 @@ def make_null_registry() -> ModelProviderRegistry:
     # is semantically valid. The library requires a non-empty ModelProviderRegistry, so in this scenario
     # we can provide this dummy null registry.
     return ModelProviderRegistry(
-        default=_NO_OP,
         providers=[make_noop_provider()],
     )
 
