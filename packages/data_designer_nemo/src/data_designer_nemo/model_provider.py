@@ -74,12 +74,6 @@ async def make_local_first_model_provider_registry(
     if len(model_configs) == 0:
         return None
 
-    missing_providers = [model_config for model_config in model_configs if model_config.provider is None]
-    if len(missing_providers) > 0:
-        raise NDDInvalidConfigError(
-            f"Error: following model configs do not have an explicit provider defined: {missing_providers}"
-        )
-
     logger.info("Building model provider registry. First checking locally-defined providers.")
 
     local_registry = _make_local_model_provider_registry()
