@@ -108,7 +108,10 @@ def test_directory_seed_dataset_fileset_root() -> None:
     builder = dd.DataDesignerConfigBuilder(model_configs=[u.make_model_config()])
     builder.with_seed_dataset(dd.DirectorySeedSource(path=f"{u.WORKSPACE_NAME}/{u.FILESET_NAME}"))
     builder.add_column(
-        column_config=dd.ExpressionColumnConfig(name="expr", expr="{{ source_kind }} :: {{ relative_path }}")
+        column_config=dd.ExpressionColumnConfig(
+            name="expr",
+            expr="{{ source_kind }} :: {{ relative_path }}",
+        )
     )
 
     with (
