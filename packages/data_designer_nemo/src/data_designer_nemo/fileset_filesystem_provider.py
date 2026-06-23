@@ -14,6 +14,34 @@ from nemo_platform import AsyncNeMoPlatform, NeMoPlatform
 from nemo_platform.filesets import FilesetFileSystem, FilesetPathError, build_fileset_ref, parse_fileset_ref
 
 
+class _FilesetDirFileSystem(DirFileSystem):
+    """DirFileSystem that handles FilesetFileSystem's '#' path separator.
+
+    FilesetFileSystem returns paths using '#' to separate the fileset name from
+    the file path (e.g. "ws/fs#data.parquet"). Standard DirFileSystem._relpath
+    builds its strip-prefix with '/' (e.g. "ws/fs/"), so the startswith check
+    fails for fileset-root paths. For subdirectory roots (e.g. "ws/fs#subdir"),
+    files use '/' after '#' and the standard logic already works; the '#' branch
+    below is a no-op in that case.
+
+    All methods besides _relpath are inherited from DirFileSystem unchanged, so
+    this remains a complete AbstractFileSystem implementation.
+    """
+
+    def _relpath(self, path: str | list) -> str | list:  # type: ignore[override]
+        if isinstance(path, list):
+            return [self._relpath(p) for p in path]
+        if not self.path:
+            return path
+        if path == self.path:
+            return ""
+        for sep in ("#", "/"):
+            prefix = self.path + sep
+            if path.startswith(prefix):
+                return path[len(prefix) :]
+        raise AssertionError(f"Path {path!r} does not start with root {self.path!r}")
+
+
 class FilesetFileSystemProvider:
     """Filesystem provider that roots directory-style seed readers in a fileset."""
 
@@ -32,7 +60,7 @@ class FilesetFileSystemProvider:
 
     def create_context(self, *, runtime_path: str) -> SeedReaderFileSystemContext:
         root = self._canonical_root(runtime_path)
-        rooted_fs = DirFileSystem(path=root, fs=FilesetFileSystem(self._sdk))
+        rooted_fs = _FilesetDirFileSystem(path=root, fs=FilesetFileSystem(self._sdk))
         return SeedReaderFileSystemContext(fs=rooted_fs, root_path=PurePosixPath(root))
 
     def ensure_root_exists(self, *, runtime_path: str) -> None:

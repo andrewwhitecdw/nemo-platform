@@ -144,6 +144,10 @@ def make_mock_client_context(workspace: str = WORKSPACE_NAME) -> Generator[Clien
                 "data_designer_nemo.person_reader.async_to_sync_sdk",
                 return_value=client_context.sdk,
             ),
+            patch(
+                "data_designer_nemo.fileset_filesystem_provider.async_to_sync_sdk",
+                return_value=client_context.sdk,
+            ),
         ):
             yield client_context
 
@@ -175,7 +179,10 @@ def setup_mock_secret(client_context: ClientContext) -> Generator[None]:
 
 
 @contextmanager
-def setup_mock_file(client_context: ClientContext) -> Generator[None]:
+def setup_mock_file(
+    client_context: ClientContext,
+    remote_path: str | None = None,
+) -> Generator[None]:
     client_context.sdk.files.filesets.create(
         name=FILESET_NAME,
         workspace=client_context.sdk.workspace or WORKSPACE_NAME,
@@ -186,7 +193,7 @@ def setup_mock_file(client_context: ClientContext) -> Generator[None]:
             fileset=FILESET_NAME,
             workspace=client_context.sdk.workspace or WORKSPACE_NAME,
             local_path=tmpfile.name,
-            remote_path=FILE_PATH,
+            remote_path=remote_path or FILE_PATH,
         )
     yield
 
