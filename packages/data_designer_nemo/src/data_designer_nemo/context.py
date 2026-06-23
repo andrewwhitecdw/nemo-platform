@@ -23,7 +23,7 @@ from data_designer.engine.secret_resolver import (
 )
 from data_designer_nemo.errors import NDDError
 from data_designer_nemo.fileset_file_seed_reader import FilesetFileSeedReader
-from data_designer_nemo.fileset_filesystem_provider import FilesetFileSystemProvider
+from data_designer_nemo.fileset_filesystem_provider import FilesetFileSystemProvider, HybridFileSystemProvider
 from data_designer_nemo.model_provider import (
     make_local_first_model_provider_registry,
     make_model_provider_registry,
@@ -84,12 +84,17 @@ class LocalDataDesignerContext:
         return errors
 
     def get_seed_readers(self) -> list[SeedReader]:
+        # Directory- and FileContents-style seeds may reference either a local
+        # directory or a NeMo Platform fileset in local mode. The engine only
+        # accepts one provider per reader, so we inject a hybrid provider that
+        # resolves each seed path against local disk first, then a fileset.
+        fs_provider = HybridFileSystemProvider(self._sdk, workspace=self._workspace)
         return [
             HuggingFaceSeedReader(),
             LocalFileSeedReader(),
             DataFrameSeedReader(),
-            DirectorySeedReader(),
-            FileContentsSeedReader(),
+            DirectorySeedReader(fs_provider=fs_provider),
+            FileContentsSeedReader(fs_provider=fs_provider),
             AgentRolloutSeedReader(),
             FilesetFileSeedReader(self._sdk),
         ]

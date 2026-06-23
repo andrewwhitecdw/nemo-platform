@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
 from data_designer.engine.resources.seed_reader import (
+    FileSystemProvider,
+    LocalFileSystemProvider,
     SeedReaderConfigError,
     SeedReaderError,
     SeedReaderFileSystemContext,
@@ -89,3 +91,42 @@ class FilesetFileSystemProvider:
             return parse_fileset_ref(runtime_path, workspace_fallback=self._workspace)
         except FilesetPathError as error:
             raise SeedReaderError(f"🛑 Invalid fileset seed source path {runtime_path!r}: {error}") from error
+
+
+class HybridFileSystemProvider:
+    """Filesystem provider that resolves a seed path against local disk first, then a fileset.
+
+    In local mode a directory-style seed source may point at either a directory on
+    the local filesystem or a NeMo Platform fileset, and the engine only lets us
+    inject a single provider per seed reader. We route per path: if the path
+    resolves to an existing local directory we serve it from disk, otherwise we
+    treat it as a fileset reference. This mirrors the local-first model-provider
+    resolution strategy (locally-defined providers first, Inference Gateway as the
+    fallback).
+    """
+
+    def __init__(
+        self,
+        sdk: NeMoPlatform | AsyncNeMoPlatform,
+        *,
+        workspace: str,
+        validated_roots: set[str] | None = None,
+    ) -> None:
+        self._local = LocalFileSystemProvider()
+        self._fileset = FilesetFileSystemProvider(sdk, workspace=workspace, validated_roots=validated_roots)
+
+    def create_context(self, *, runtime_path: str) -> SeedReaderFileSystemContext:
+        return self._route(runtime_path).create_context(runtime_path=runtime_path)
+
+    def ensure_root_exists(self, *, runtime_path: str) -> None:
+        self._route(runtime_path).ensure_root_exists(runtime_path=runtime_path)
+
+    def _route(self, runtime_path: str) -> FileSystemProvider:
+        return self._local if _is_local_directory(runtime_path) else self._fileset
+
+
+def _is_local_directory(runtime_path: str) -> bool:
+    try:
+        return Path(runtime_path).expanduser().is_dir()
+    except (OSError, ValueError, RuntimeError):
+        return False
