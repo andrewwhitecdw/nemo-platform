@@ -26,33 +26,20 @@ async def validate_seed(dd_config: dd.DataDesignerConfig, workspace: str, sdk: A
         await validate_secret(sdk, token, workspace)
         return None
 
-    if isinstance(seed_source, FilesetFileSeedSource):
-        workspace, fileset_name = _parse_seed_source_path(seed_source.path, workspace)
-        try:
-            await sdk.files.filesets.retrieve(name=fileset_name, workspace=workspace)
-        except NotFoundError as e:
-            raise NDDInvalidConfigError(f"Could not find fileset {fileset_name!r} in workspace {workspace!r}") from e
-        except PermissionDeniedError as e:
-            raise NDDInvalidConfigError(f"Access denied to workspace {workspace!r}") from e
-        except Exception as e:
-            logger.exception("Error retrieving fileset", extra={"fileset_name": fileset_name, "workspace": workspace})
-            raise NDDInternalError(
-                f"An unexpected error occurred while retrieving fileset {fileset_name!r} in workspace {workspace!r}: {e}"
-            ) from e
-        return None
-
-    if isinstance(seed_source, dd.DirectorySeedSource | dd.FileContentsSeedSource):
-        return await _validate_filesystem_seed_source(seed_source.path, workspace, sdk)
-
-    return None
+    if isinstance(seed_source, FilesetFileSeedSource | dd.DirectorySeedSource | dd.FileContentsSeedSource):
+        return await _validate_seed_from_files_service(seed_source, workspace, sdk)
 
 
-async def _validate_filesystem_seed_source(path: str, request_workspace: str, sdk: AsyncNeMoPlatform) -> str:
+async def _validate_seed_from_files_service(
+    seed_source: FilesetFileSeedSource | dd.DirectorySeedSource | dd.FileContentsSeedSource,
+    workspace: str,
+    sdk: AsyncNeMoPlatform,
+) -> str | None:
     try:
-        workspace, fileset_name, fragment = parse_fileset_ref(path, workspace_fallback=request_workspace)
+        workspace, fileset_name, fragment = parse_fileset_ref(seed_source.path, workspace_fallback=workspace)
     except FilesetPathError as e:
         raise NDDInvalidConfigError(
-            f"The fileset reference in seed source path {path!r} is formatted incorrectly"
+            f"The fileset reference in seed source path {seed_source.path!r} is formatted incorrectly"
         ) from e
 
     try:
@@ -91,16 +78,3 @@ async def _validate_filesystem_seed_source(path: str, request_workspace: str, sd
         raise NDDInvalidConfigError(f"Path {fragment!r} not found in fileset {fully_qualified_fileset_name!r}")
 
     return canonical_root
-
-
-def _parse_seed_source_path(path: str, request_workspace: str) -> tuple[str, str]:
-    provided_fileset = path.split("#")[0]
-    match provided_fileset.split("/"):
-        case [name]:
-            return request_workspace, name
-        case [workspace, name]:
-            return workspace, name
-        case _:
-            raise NDDInvalidConfigError(
-                f"The fileset reference {provided_fileset!r} in seed source path is formatted incorrectly"
-            )
