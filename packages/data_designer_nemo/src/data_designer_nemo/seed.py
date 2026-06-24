@@ -102,8 +102,16 @@ async def _validate_seed_from_files_service(
             f"An unexpected error occurred while listing path {fragment!r} in fileset {fully_qualified_fileset_name!r}: {e}"
         ) from e
 
+    # A path that resolves to no files provides nothing to seed from, so it is
+    # invalid regardless of whether the path itself exists. A FilesetFileSeedSource
+    # points at a single file, while the directory-style sources enumerate files
+    # under a directory; tailor the message accordingly.
     if not response.data:
-        raise NDDInvalidConfigError(f"Path {fragment!r} not found in fileset {fully_qualified_fileset_name!r}")
+        if isinstance(seed_source, FilesetFileSeedSource):
+            raise NDDInvalidConfigError(f"File {fragment!r} not found in fileset {fully_qualified_fileset_name!r}")
+        raise NDDInvalidConfigError(
+            f"Path {fragment!r} in fileset {fully_qualified_fileset_name!r} contains no files to use as seed data"
+        )
 
     return canonical_root
 
