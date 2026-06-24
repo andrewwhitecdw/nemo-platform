@@ -22,8 +22,10 @@ _UNSUPPORTED_SEED_TYPES_MESSAGE = (
     "referencing fileset paths). Upload your data to the Files service, adjust your config, and try again."
 )
 _DATAFRAME_SEED_TYPE = "df"
-_DATAFRAME_SEED_TYPE_MESSAGE = (
-    "Dataframe seed sources (seed_type=df) are not supported on the NeMo Platform. TODO: more detail here!"
+LOCAL_DATAFRAME_SEED_ERROR_MESSAGE = (
+    "Dataframe seed sources are not supported on the NeMo Platform. "
+    "Save your data to a file or directory and update your config before trying again. "
+    "If you intend to run this same workload remotely, upload the file or directory to the Files service."
 )
 
 
@@ -156,7 +158,7 @@ def _validate_seed_type_for_execution_context(seed_type: str, *, is_local: bool)
     """Raises if a seed source type is unsupported in this execution context."""
     if is_local:
         if seed_type == _DATAFRAME_SEED_TYPE:
-            raise NDDInvalidConfigError(_DATAFRAME_SEED_TYPE_MESSAGE)
+            raise NDDInvalidConfigError(LOCAL_DATAFRAME_SEED_ERROR_MESSAGE)
         return
 
     if seed_type not in _SUPPORTED_SEED_TYPES:
