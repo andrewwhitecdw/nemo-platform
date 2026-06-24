@@ -2,29 +2,57 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import logging
+from typing import Any
 
 import data_designer.config as dd
 from data_designer.config.seed_source import SeedSource
 from data_designer_nemo.errors import NDDInternalError, NDDInvalidConfigError
 from data_designer_nemo.fileset_file_seed_source import FilesetFileSeedSource
+from data_designer_nemo.fileset_filesystem_provider import is_local_directory
 from data_designer_nemo.secret_resolver import validate_secret
 from nemo_platform import AsyncNeMoPlatform, NotFoundError, PermissionDeniedError
 from nemo_platform.filesets import FilesetPathError, build_fileset_ref, parse_fileset_ref
 
 logger = logging.getLogger(__name__)
 
+_SUPPORTED_SEED_TYPES = {"directory", "file_contents", "hf", "nmp"}
+_UNSUPPORTED_SEED_TYPES_MESSAGE = (
+    "The NeMo Platform Data Designer service only supports seed data from HuggingFace "
+    "or the NeMo Platform Files service (FilesetFile, Directory, or FileContents seed sources "
+    "referencing fileset paths). Upload your data to the Files service, adjust your config, and try again."
+)
+_DATAFRAME_SEED_TYPE = "df"
+_DATAFRAME_SEED_TYPE_MESSAGE = (
+    "Dataframe seed sources (seed_type=df) are not supported on the NeMo Platform. TODO: more detail here!"
+)
 
-def get_seed_source(dd_config: dd.DataDesignerConfig) -> SeedSource | None:
-    return dd_config.seed_config.source if dd_config.seed_config else None
 
-
-async def validate_seed(dd_config: dd.DataDesignerConfig, workspace: str, sdk: AsyncNeMoPlatform) -> str | None:
-    if (seed_source := get_seed_source(dd_config)) is None:
+async def validate_seed(
+    dd_config: dd.DataDesignerConfig,
+    workspace: str,
+    sdk: AsyncNeMoPlatform,
+    is_local: bool,
+) -> str | None:
+    if (seed_source := _get_seed_source(dd_config)) is None:
         return None
 
-    if isinstance(seed_source, dd.HuggingFaceSeedSource) and (token := seed_source.token) is not None:
-        await validate_secret(sdk, token, workspace)
+    _validate_seed_type_for_execution_context(
+        seed_source.seed_type,
+        is_local=is_local,
+    )
+
+    if isinstance(seed_source, dd.HuggingFaceSeedSource):
+        # In local execution context, a HF seed source token will always "resolve"
+        # because the composite secret resolver includes a plaintext resolver.
+        # In remote execution context, a HF seed source token must be a reference
+        # to a Nemo Platform secret (if provided).
+        if not is_local and (token := seed_source.token) is not None:
+            await validate_secret(sdk, token, workspace)
         return None
+
+    if is_local and isinstance(seed_source, dd.DirectorySeedSource | dd.FileContentsSeedSource):
+        if is_local_directory(seed_source.path):
+            return None
 
     if isinstance(seed_source, FilesetFileSeedSource | dd.DirectorySeedSource | dd.FileContentsSeedSource):
         return await _validate_seed_from_files_service(seed_source, workspace, sdk)
@@ -78,3 +106,63 @@ async def _validate_seed_from_files_service(
         raise NDDInvalidConfigError(f"Path {fragment!r} not found in fileset {fully_qualified_fileset_name!r}")
 
     return canonical_root
+
+
+def validate_seed_source_for_execution_context(data: Any, *, is_local: bool) -> None:
+    """Raises if a raw request seed source is unsupported for the execution context.
+
+    This function is used in Pydantic validators defined on the preview and job request models,
+    both of which carry a `config: dd.DataDesignerConfig` field.
+
+    This function is used in "before"-style Pydantic validators, where the data argument is typed
+    as Any. We run in the before context to preempt less-useful error messages from the DD library:
+    - missing dataframe field (we don't serialize dataframes over the wire)
+    - file does not exist (the client's local fs != the service's local fs)
+
+    The validators using this function only care about preventing unsupported seed types. All the
+    other standard Pydantic validation will get applied by FastAPI parsing the request; this does
+    not bypass that. So, we can safely ignore all Exceptions (most commonly KeyError, on requests
+    that don't include a seed_config at all) and index our way straight to the deeply nested field
+    we care about for this particular validation.
+
+    Per the Pydantic v2 contract, "before"-mode validators may raise ``ValueError``,
+    ``AssertionError``, or ``PydanticCustomError`` — anything else (including our
+    ``NDDInvalidConfigError``) propagates raw out of ``model_validate`` and is not wrapped in
+    ``pydantic.ValidationError``. That breaks ``except ValidationError`` clauses in CLI / framework
+    code that turn validation problems into clean user-facing messages. To keep those code paths
+    working *and* keep ``NDDInvalidConfigError`` as the canonical error class for non-Pydantic
+    callers, we translate at this boundary: catch the plugin's error class and re-raise as a
+    ``ValueError`` carrying the same message.
+    """
+    seed_type = _get_raw_seed_type(data)
+    if seed_type is None:
+        return
+
+    try:
+        _validate_seed_type_for_execution_context(seed_type, is_local=is_local)
+    except NDDInvalidConfigError as exc:
+        raise ValueError(str(exc)) from exc
+
+
+def _validate_seed_type_for_execution_context(seed_type: str, *, is_local: bool) -> None:
+    """Raises if a seed source type is unsupported in this execution context."""
+    if is_local:
+        if seed_type == _DATAFRAME_SEED_TYPE:
+            raise NDDInvalidConfigError(_DATAFRAME_SEED_TYPE_MESSAGE)
+        return
+
+    if seed_type not in _SUPPORTED_SEED_TYPES:
+        raise NDDInvalidConfigError(_UNSUPPORTED_SEED_TYPES_MESSAGE)
+
+
+def _get_seed_source(dd_config: dd.DataDesignerConfig) -> SeedSource | None:
+    return dd_config.seed_config.source if dd_config.seed_config else None
+
+
+def _get_raw_seed_type(data: Any) -> str | None:
+    try:
+        seed_type = data["config"]["seed_config"]["source"]["seed_type"]
+    except Exception:
+        return None
+
+    return seed_type if isinstance(seed_type, str) else None

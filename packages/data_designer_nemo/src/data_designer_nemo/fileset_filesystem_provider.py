@@ -30,7 +30,7 @@ class _FilesetDirFileSystem(DirFileSystem):
     this remains a complete AbstractFileSystem implementation.
     """
 
-    def _relpath(self, path: str | list) -> str | list:  # type: ignore[override]
+    def _relpath(self, path: str | list) -> str | list:
         if isinstance(path, list):
             return [self._relpath(p) for p in path]
         if not self.path:
@@ -122,10 +122,16 @@ class HybridFileSystemProvider:
         self._route(runtime_path).ensure_root_exists(runtime_path=runtime_path)
 
     def _route(self, runtime_path: str) -> FileSystemProvider:
-        return self._local if _is_local_directory(runtime_path) else self._fileset
+        return self._local if is_local_directory(runtime_path) else self._fileset
 
 
-def _is_local_directory(runtime_path: str) -> bool:
+def is_local_directory(runtime_path: str) -> bool:
+    """Whether a seed path resolves to an existing directory on the local filesystem.
+
+    Shared by ``HybridFileSystemProvider`` routing and local-mode seed validation so
+    that eager validation and read-time routing always agree on which backend serves
+    a given path.
+    """
     try:
         return Path(runtime_path).expanduser().is_dir()
     except (OSError, ValueError, RuntimeError):
