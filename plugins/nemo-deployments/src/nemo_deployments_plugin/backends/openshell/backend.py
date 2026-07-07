@@ -20,20 +20,18 @@ covered and tracked separately:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import shlex
+import time
 from typing import Any
 
 import grpc
-from nemo_platform.resources.entities import AsyncEntitiesResource
-from nemo_platform_plugin.entity_client import NemoEntitiesClient, NemoEntityNotFoundError
-
 from nemo_deployments_plugin.backends.base import BackendStatusUpdate, DeploymentBackend, LogResult, VolumeStatusUpdate
 from nemo_deployments_plugin.backends.labels import (
     DEPLOYMENT_NAME_LABEL,
     DEPLOYMENT_WORKSPACE_LABEL,
     MANAGED_BY_KEY,
-    container_name,
     deployment_identity_labels,
     managed_by_label_selector,
 )
@@ -43,6 +41,8 @@ from nemo_deployments_plugin.backends.openshell.config import OpenShellExecutorC
 from nemo_deployments_plugin.constants import MANAGED_BY_LABEL
 from nemo_deployments_plugin.entities import Container, DeploymentConfig
 from nemo_deployments_plugin.types import DeploymentStatus, Endpoint
+from nemo_platform.resources.entities import AsyncEntitiesResource
+from nemo_platform_plugin.entity_client import NemoEntitiesClient, NemoEntityNotFoundError
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +102,7 @@ class OpenShellDeploymentBackend(DeploymentBackend):
         backend_config: dict[str, Any],
     ) -> BackendStatusUpdate:
         del backend_config  # per-deployment openshell overrides: needs entity field + SDK regen (follow-up)
-        sandbox_nm = container_name(workspace, name)
+        sandbox_nm = _sandbox_name(workspace, name)
 
         existing = await self._try_get_sandbox(sandbox_nm)
         if existing is not None:
@@ -167,14 +167,20 @@ class OpenShellDeploymentBackend(DeploymentBackend):
         request = pb.CreateSandboxRequest(spec=spec, name=sandbox_nm, labels=all_labels)
 
         try:
-            response = await self._unary(self._stub.CreateSandbox, request)
+            await self._unary(self._stub.CreateSandbox, request)
         except grpc.RpcError as exc:
             return BackendStatusUpdate(
                 status="FAILED",
                 status_message=f"CreateSandbox failed: {_rpc_detail(exc)}",
             )
 
-        sandbox_id = response.sandbox.metadata.id or sandbox_nm
+        # The supervisor runs the workload via ExecSandbox, so the sandbox must be READY
+        # before we launch the serve command.
+        sandbox, not_ready = await self._wait_ready(sandbox_nm)
+        if not_ready is not None:
+            return not_ready
+        assert sandbox is not None  # _wait_ready returns a sandbox whenever not_ready is None
+        sandbox_id = sandbox.metadata.id or sandbox_nm
 
         serve = shlex.join(serve_command)
         launch = f"setsid {serve} >{_SERVE_LOG} 2>&1 </dev/null &"
@@ -201,7 +207,7 @@ class OpenShellDeploymentBackend(DeploymentBackend):
         )
 
     async def read_status(self, *, workspace: str, name: str) -> BackendStatusUpdate:
-        sandbox_nm = container_name(workspace, name)
+        sandbox_nm = _sandbox_name(workspace, name)
         try:
             response = await self._unary(self._stub.GetSandbox, pb.GetSandboxRequest(name=sandbox_nm))
         except grpc.RpcError as exc:
@@ -219,7 +225,7 @@ class OpenShellDeploymentBackend(DeploymentBackend):
         return BackendStatusUpdate(status=status, status_message=message)
 
     async def delete_deployment(self, workspace: str, name: str) -> BackendStatusUpdate:
-        sandbox_nm = container_name(workspace, name)
+        sandbox_nm = _sandbox_name(workspace, name)
         try:
             await self._unary(self._stub.DeleteSandbox, pb.DeleteSandboxRequest(name=sandbox_nm))
         except grpc.RpcError as exc:
@@ -254,7 +260,7 @@ class OpenShellDeploymentBackend(DeploymentBackend):
         return sorted(seen)
 
     async def get_logs(self, *, workspace: str, name: str, tail: int = 100) -> LogResult:
-        sandbox_nm = container_name(workspace, name)
+        sandbox_nm = _sandbox_name(workspace, name)
         try:
             sandbox = await self._unary(self._stub.GetSandbox, pb.GetSandboxRequest(name=sandbox_nm))
             sandbox_id = sandbox.sandbox.metadata.id or sandbox_nm
@@ -312,6 +318,33 @@ class OpenShellDeploymentBackend(DeploymentBackend):
     async def _unary(self, method: Any, request: Any) -> Any:
         return await asyncio.to_thread(method, request, timeout=self._executor_config.request_timeout_seconds)
 
+    async def _wait_ready(self, sandbox_nm: str) -> tuple[Any | None, BackendStatusUpdate | None]:
+        """Poll GetSandbox until READY. Returns (sandbox, None) on success, (None, failed) otherwise."""
+        deadline = time.monotonic() + self._executor_config.ready_timeout_seconds
+        last_phase = ""
+        while time.monotonic() < deadline:
+            try:
+                response = await self._unary(self._stub.GetSandbox, pb.GetSandboxRequest(name=sandbox_nm))
+            except grpc.RpcError as exc:
+                return None, BackendStatusUpdate(
+                    status="FAILED", status_message=f"GetSandbox during provisioning failed: {_rpc_detail(exc)}"
+                )
+            phase = response.sandbox.status.phase
+            if phase == pb.SANDBOX_PHASE_READY:
+                return response.sandbox, None
+            if phase == pb.SANDBOX_PHASE_ERROR:
+                message = _condition_message(response.sandbox.status) or "Sandbox entered ERROR phase"
+                return None, BackendStatusUpdate(status="FAILED", status_message=message)
+            last_phase = pb.SandboxPhase.Name(phase)
+            await asyncio.sleep(1.0)
+        return None, BackendStatusUpdate(
+            status="FAILED",
+            status_message=(
+                f"Sandbox {sandbox_nm} not ready within "
+                f"{self._executor_config.ready_timeout_seconds}s (last phase {last_phase})"
+            ),
+        )
+
     async def _try_get_sandbox(self, sandbox_nm: str) -> Any | None:
         try:
             response = await self._unary(self._stub.GetSandbox, pb.GetSandboxRequest(name=sandbox_nm))
@@ -346,6 +379,17 @@ class OpenShellDeploymentBackend(DeploymentBackend):
             response = await self._unary(self._stub.ExposeService, request)
             endpoints.append(Endpoint(name=service, url=response.url, protocol="http"))
         return endpoints
+
+
+def _sandbox_name(workspace: str, name: str) -> str:
+    """OpenShell sandbox name, <=28 chars for service routing.
+
+    OpenShell rejects longer names for service routing, so we cannot reuse the shared
+    ``dep-<ws>-<name>-<hash>`` scheme. The human-readable workspace/name mapping is carried
+    in identity labels (used by list/idempotency), not the sandbox name.
+    """
+    digest = hashlib.blake2s(f"{workspace}/{name}".encode(), digest_size=8).hexdigest()
+    return f"nmp-{digest}"
 
 
 def _sandbox_matches(sandbox: Any, workspace: str, name: str) -> bool:
