@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+"""Executor-level OpenShell backend configuration.
+
+These knobs configure a named ``openshell`` executor instance (how to reach the
+OpenShell gateway), not per-deployment entity ``backend_config``.
+"""
+
+from __future__ import annotations
+
+from urllib.parse import urlparse
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class OpenShellTLSConfig(BaseModel):
+    """mTLS material for an https gateway. Unused for local plaintext gateways."""
+
+    ca_cert_path: str | None = Field(default=None, description="Path to the CA bundle that signed the gateway cert.")
+    client_cert_path: str | None = Field(default=None, description="Path to the client certificate (mTLS).")
+    client_key_path: str | None = Field(default=None, description="Path to the client private key (mTLS).")
+
+
+class OpenShellExecutorConfig(BaseModel):
+    """Knobs for a named openshell executor instance."""
+
+    gateway_endpoint: str = Field(
+        default="http://127.0.0.1:18080",
+        description=(
+            "OpenShell gateway endpoint as a URL (http://host:port or https://host:port). "
+            "The gRPC target is the same host:port; http implies plaintext, https implies TLS."
+        ),
+    )
+    insecure: bool | None = Field(
+        default=None,
+        description="Force plaintext (True) or TLS (False). When None, derived from the endpoint scheme.",
+    )
+    tls: OpenShellTLSConfig | None = Field(default=None, description="mTLS material for an https gateway.")
+    request_timeout_seconds: int = Field(
+        default=120,
+        ge=1,
+        description="Per-RPC deadline for control-plane calls (create/get/expose/delete/logs).",
+    )
+    ready_timeout_seconds: int = Field(
+        default=300,
+        ge=1,
+        description="Max seconds to wait for a created sandbox to reach a Ready phase before reporting FAILED.",
+    )
+    default_policy_path: str | None = Field(
+        default=None,
+        description=(
+            "Path to a SandboxPolicy YAML applied to created sandboxes when a deployment does not "
+            "override it. Structured policy generation is tracked in AIRCORE-891."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _validate_endpoint(self) -> OpenShellExecutorConfig:
+        parsed = urlparse(self.gateway_endpoint)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            raise ValueError("gateway_endpoint must be a URL like http://host:port or https://host:port")
+        return self
+
+    def grpc_target(self) -> str:
+        """host:port for the gRPC channel, derived from the endpoint URL."""
+        parsed = urlparse(self.gateway_endpoint)
+        host = parsed.hostname
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        return f"{host}:{port}"
+
+    def use_insecure(self) -> bool:
+        """Whether to open a plaintext channel (explicit override, else scheme-derived)."""
+        if self.insecure is not None:
+            return self.insecure
+        return urlparse(self.gateway_endpoint).scheme == "http"

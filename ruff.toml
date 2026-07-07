@@ -41,6 +41,9 @@ exclude = [
     # vendored snapshot of switchyard.lib — owned upstream, keep in lockstep with the
     # vendor pin rather than reformatting locally (see plugins/nemo-switchyard/vendor/switchyard/README.md)
     "plugins/nemo-switchyard/vendor/",
+    # vendored OpenShell gRPC stubs generated from the openshell protos — keep verbatim,
+    # regenerate rather than reformat (see AIRCORE-887)
+    "plugins/nemo-deployments/src/nemo_deployments_plugin/backends/openshell/_proto/",
 ]
 
 line-length = 120
