@@ -11,7 +11,11 @@ import {
 } from '@studio/components/sidePanels/AgentPanels/AgentPanel';
 import { ROUTE_PARAMS } from '@studio/constants/routes';
 import { useWorkspaceFromPath } from '@studio/hooks/useWorkspaceFromPath';
-import { usePluginInstalled, usePluginsLoaded } from '@studio/plugins/PluginContext';
+import {
+  usePluginInstalled,
+  usePluginsError,
+  usePluginsLoaded,
+} from '@studio/plugins/PluginContext';
 import { useBreadcrumbs } from '@studio/providers/breadcrumbs/useBreadcrumbs';
 import { CreateDeploymentModal } from '@studio/routes/agents/AgentDeploymentsListRoute/CreateDeploymentModal';
 import { CloneAgentModal } from '@studio/routes/agents/AgentsListRoute/CloneAgentModal';
@@ -25,6 +29,7 @@ const TAB_SEARCH_PARAM = 'tab';
 
 export const AgentsListRoute: FC = () => {
   const pluginsLoaded = usePluginsLoaded();
+  const pluginsError = usePluginsError();
   const agentsInstalled = usePluginInstalled('agents');
   const workspace = useWorkspaceFromPath();
   const navigate = useNavigate();
@@ -51,7 +56,7 @@ export const AgentsListRoute: FC = () => {
     navigate(getAgentsListRoute(workspace), { replace: true });
   };
 
-  if (pluginsLoaded && !agentsInstalled) {
+  if (pluginsLoaded && !pluginsError && !agentsInstalled) {
     return (
       <Stack className="h-full justify-center mx-auto max-w-[640px]" gap="density-md">
         <CircleAlert className="size-16 stroke-2" color="var(--text-color-feedback-danger)" />
