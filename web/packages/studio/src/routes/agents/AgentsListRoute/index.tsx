@@ -56,6 +56,10 @@ export const AgentsListRoute: FC = () => {
     navigate(getAgentsListRoute(workspace), { replace: true });
   };
 
+  if (!pluginsLoaded && !pluginsError) {
+    return null;
+  }
+
   if (pluginsLoaded && !pluginsError && !agentsInstalled) {
     return (
       <Stack className="h-full justify-center mx-auto max-w-[640px]" gap="density-md">
