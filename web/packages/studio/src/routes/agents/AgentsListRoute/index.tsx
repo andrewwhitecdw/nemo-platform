@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Agent } from '@nemo/sdk/generated/agents/schema/Agent';
-import { Button, PageHeader, Stack } from '@nvidia/foundations-react-core';
+import { Button, PageHeader, Stack, Text } from '@nvidia/foundations-react-core';
 import { AccessibleTitle } from '@studio/components/AccessibleTitle';
 import { AgentsTable, type AgentTableRow } from '@studio/components/dataViews/AgentsDataView';
 import {
@@ -11,17 +11,21 @@ import {
 } from '@studio/components/sidePanels/AgentPanels/AgentPanel';
 import { ROUTE_PARAMS } from '@studio/constants/routes';
 import { useWorkspaceFromPath } from '@studio/hooks/useWorkspaceFromPath';
+import { usePluginInstalled, usePluginsLoaded } from '@studio/plugins/PluginContext';
 import { useBreadcrumbs } from '@studio/providers/breadcrumbs/useBreadcrumbs';
 import { CreateDeploymentModal } from '@studio/routes/agents/AgentDeploymentsListRoute/CreateDeploymentModal';
 import { CloneAgentModal } from '@studio/routes/agents/AgentsListRoute/CloneAgentModal';
 import { CreateExampleAgentModal } from '@studio/routes/agents/AgentsListRoute/CreateExampleAgentModal';
 import { getAgentDetailRoute, getAgentsListRoute } from '@studio/routes/utils';
+import { CircleAlert } from 'lucide-react';
 import { type FC, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 const TAB_SEARCH_PARAM = 'tab';
 
 export const AgentsListRoute: FC = () => {
+  const pluginsLoaded = usePluginsLoaded();
+  const agentsInstalled = usePluginInstalled('agents');
   const workspace = useWorkspaceFromPath();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -46,6 +50,20 @@ export const AgentsListRoute: FC = () => {
   const handleClosePanel = () => {
     navigate(getAgentsListRoute(workspace), { replace: true });
   };
+
+  if (pluginsLoaded && !agentsInstalled) {
+    return (
+      <Stack className="h-full justify-center mx-auto max-w-[640px]" gap="density-md">
+        <CircleAlert className="size-16 stroke-2" color="var(--text-color-feedback-danger)" />
+        <Text kind="display/xl">Plugin Not Enabled</Text>
+        <Text kind="title/lg">The Agents plugin is not installed.</Text>
+        <Text lineHeight="150">
+          To use this page, the <strong>agents</strong> plugin must be registered with the platform.
+          Ask your administrator to install and enable the agents plugin.
+        </Text>
+      </Stack>
+    );
+  }
 
   return (
     <AccessibleTitle title={`Agents for ${workspace}`}>

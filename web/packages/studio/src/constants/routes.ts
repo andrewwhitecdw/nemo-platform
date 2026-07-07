@@ -40,6 +40,7 @@ export const ROUTE_PARAMS = {
   experimentGroupName: 'experimentGroupName',
   experimentName: 'experimentName',
   guardrailConfigName: 'guardrailConfigName',
+  pluginName: 'pluginName',
 } as const;
 
 // Just an alias to make the routes more readable
@@ -124,6 +125,8 @@ export const ROUTES = {
     modelCompare: `/workspaces/:${P.workspace}/playground`,
     agentOptimizations: `/workspaces/:${P.workspace}/agents/suggestions`,
     agentMonitor: `/workspaces/:${P.workspace}/agents/monitor`,
+    /** Plugin-owned page; the plugin's internal router owns sub-paths via a `/*` suffix. */
+    plugin: `/workspaces/:${P.workspace}/plugin/:${P.pluginName}`,
   },
   models: {
     index: '/models',
