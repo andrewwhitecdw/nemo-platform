@@ -225,6 +225,29 @@ async def test_fabric_runtime_maps_atif_artifact_to_trace_evidence(
 
 
 @pytest.mark.asyncio
+async def test_fabric_runtime_passes_trajectory_extra_to_atif_profile(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def handler(agent: Any, kwargs: dict[str, Any]) -> _FakeResult:
+        return _FakeResult(status="succeeded", output={"response": "ok"})
+
+    client_cls = _install_fake_fabric(monkeypatch, handler)
+    runtime = fabric_runtime.FabricAgentRuntime(
+        config=_CONFIG,
+        work_root=tmp_path / "fabric",
+        trajectory_extra={"nemo.optimizer.experiment_id": "exp-1", "nemo.optimizer.trial_number": 2},
+    )
+
+    await runtime.run_tasks([_TASK])
+
+    trajectory_profile = next(p for p in client_cls.recorded[0]["profiles"] if p.name == "eval_trajectory")
+    atif = trajectory_profile.mapping["telemetry"]["config"]["components"][0]["config"]["atif"]
+    assert atif["extra"]["nemo.optimizer.experiment_id"] == "exp-1"
+    assert atif["extra"]["nemo.optimizer.trial_number"] == 2
+    assert atif["extra"]["nemo.optimizer.row_id"] == "task/1"
+
+
+@pytest.mark.asyncio
 async def test_fabric_runtime_capture_trajectory_false_skips_relay_overlay(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

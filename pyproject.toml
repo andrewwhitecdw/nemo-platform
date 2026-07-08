@@ -176,6 +176,7 @@ enabled-plugins = [
   "nemo-deployments-plugin",
   "nemo-customizer-plugin",
   "nemo-automodel-plugin",
+  "nemo-optimization-plugin",
   "nemo-unsloth-plugin",
   "nemo-rl-plugin",
 ]
@@ -375,6 +376,7 @@ nemo-deployments-plugin = { workspace = true }
 nemo-agents-example-calculator = { workspace = true }
 nemo-customizer-plugin = { workspace = true }
 nemo-automodel-plugin = { workspace = true }
+nemo-optimization-plugin = { workspace = true }
 nemo-unsloth-plugin = { workspace = true }
 nemo-rl-plugin = { workspace = true }
 nmp-automodel = { workspace = true }
@@ -431,6 +433,7 @@ members = [
   "plugins/nemo-agents/examples/calculator-agent",
   "plugins/nemo-customizer",
   "plugins/nemo-automodel",
+  "plugins/nemo-optimization",
   "plugins/nemo-unsloth",
   "plugins/nemo-rl",
   "services/automodel",

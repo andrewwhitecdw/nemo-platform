@@ -84,7 +84,7 @@ class TestStartDeployment:
         assert dep.port == 50000
         assert dep.pid == 12345
         assert dep.endpoint == "http://127.0.0.1:50000"
-        assert dep.name in ctrl._starting_since
+        assert (dep.workspace, dep.name) in ctrl._starting_since
 
     @pytest.mark.asyncio
     async def test_start_failure_transitions_to_failed(self) -> None:
@@ -109,7 +109,7 @@ class TestCheckHealth:
             pid=123,
             endpoint="http://127.0.0.1:50000",
         )
-        ctrl._starting_since["test-dep"] = time.monotonic()
+        ctrl._starting_since[("default", "test-dep")] = time.monotonic()
 
         ctrl.backend.get_deployment_status.return_value = DeploymentInfo(
             name="test-dep",
@@ -120,7 +120,7 @@ class TestCheckHealth:
         await ctrl._check_health(dep)
 
         assert dep.status == "running"
-        assert "test-dep" not in ctrl._starting_since
+        assert ("default", "test-dep") not in ctrl._starting_since
 
     @pytest.mark.asyncio
     async def test_not_healthy_stays_starting(self) -> None:
@@ -132,7 +132,7 @@ class TestCheckHealth:
             pid=123,
             endpoint="http://127.0.0.1:50000",
         )
-        ctrl._starting_since["test-dep"] = time.monotonic()
+        ctrl._starting_since[("default", "test-dep")] = time.monotonic()
 
         ctrl.backend.get_deployment_status.return_value = DeploymentInfo(
             name="test-dep",
@@ -143,7 +143,7 @@ class TestCheckHealth:
         await ctrl._check_health(dep)
 
         assert dep.status == "starting"
-        assert "test-dep" in ctrl._starting_since
+        assert ("default", "test-dep") in ctrl._starting_since
         ctrl.backend.health_check.assert_called_once()
 
     @pytest.mark.asyncio
@@ -155,7 +155,7 @@ class TestCheckHealth:
             pid=123,
             endpoint="http://127.0.0.1:50000",
         )
-        ctrl._starting_since["test-dep"] = time.monotonic()
+        ctrl._starting_since[("default", "test-dep")] = time.monotonic()
 
         ctrl.backend.get_deployment_status.return_value = DeploymentInfo(
             name="test-dep",
@@ -180,7 +180,7 @@ class TestCheckHealth:
             pid=123,
             endpoint="http://127.0.0.1:50000",
         )
-        ctrl._starting_since["test-dep"] = 0  # started long ago
+        ctrl._starting_since[("default", "test-dep")] = 0  # started long ago
 
         ctrl.backend.get_deployment_status.return_value = DeploymentInfo(
             name="test-dep",
@@ -192,7 +192,7 @@ class TestCheckHealth:
 
         assert dep.status == "failed"
         assert "timed out" in dep.error.lower()
-        ctrl.backend.delete_deployment.assert_called_once_with("test-dep")
+        ctrl.backend.delete_deployment.assert_called_once_with("default", "test-dep")
 
     @pytest.mark.asyncio
     async def test_no_endpoint_skips_health_check(self) -> None:
@@ -202,7 +202,7 @@ class TestCheckHealth:
             health_check_interval_seconds=0,
         )
         dep = _make_deployment(status="starting", endpoint="")
-        ctrl._starting_since["test-dep"] = 0
+        ctrl._starting_since[("default", "test-dep")] = 0
 
         ctrl.backend.get_deployment_status.return_value = DeploymentInfo(
             name="test-dep",
@@ -251,4 +251,4 @@ class TestReconcileOne:
 
         await ctrl._reconcile_one(dep)
 
-        ctrl.backend.delete_deployment.assert_called_once_with("test-dep")
+        ctrl.backend.delete_deployment.assert_called_once_with("default", "test-dep")

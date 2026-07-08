@@ -79,6 +79,7 @@ class FabricAgentRuntime:
         work_root: str | Path | None = None,
         timeout_s: int = DEFAULT_FABRIC_TIMEOUT_S,
         capture_trajectory: bool = True,
+        trajectory_extra: Mapping[str, Any] | None = None,
         runtime_name: str = _RUNTIME_NAME,
     ) -> None:
         self._config = config
@@ -88,6 +89,7 @@ class FabricAgentRuntime:
         self._work_root = Path(work_root).expanduser() if work_root is not None else None
         self._timeout_s = timeout_s
         self._capture_trajectory = capture_trajectory
+        self._trajectory_extra = dict(trajectory_extra) if trajectory_extra else None
         self._runtime_name = runtime_name
 
     async def run_tasks(
@@ -139,7 +141,15 @@ class FabricAgentRuntime:
             artifacts_dir = evidence_dir / _ARTIFACTS_SUBDIR
             relay_dir.mkdir(parents=True, exist_ok=True)
             artifacts_dir.mkdir(parents=True, exist_ok=True)
-            profiles.append(self._trajectory_profile(profile_cls, relay_dir=relay_dir, artifacts_dir=artifacts_dir))
+            row_extra = {"nemo.optimizer.row_id": task.id} if task.id else None
+            profiles.append(
+                self._trajectory_profile(
+                    profile_cls,
+                    relay_dir=relay_dir,
+                    artifacts_dir=artifacts_dir,
+                    extra=row_extra,
+                )
+            )
 
         try:
             result = await asyncio.wait_for(
@@ -268,7 +278,12 @@ class FabricAgentRuntime:
         return profiles
 
     def _trajectory_profile(
-        self, profile_cls: type[FabricProfileConfig], *, relay_dir: Path, artifacts_dir: Path
+        self,
+        profile_cls: type[FabricProfileConfig],
+        *,
+        relay_dir: Path,
+        artifacts_dir: Path,
+        extra: Mapping[str, Any] | None = None,
     ) -> FabricProfileConfig:
         # Relay ATIF/ATOF file exporter (mode=sdk): the harness emits its trajectory to a local
         # nemo-relay gateway, which writes ``trajectory-*.atif.json`` under ``relay_dir``. No OTLP
@@ -291,6 +306,9 @@ class FabricAgentRuntime:
 
         relay_dir_str = str(relay_dir)
         artifacts_dir_str = str(artifacts_dir)
+        atif_extra: dict[str, Any] | None = None
+        if self._trajectory_extra or extra:
+            atif_extra = {**(self._trajectory_extra or {}), **(dict(extra) if extra else {})}
         observability = ComponentSpec(
             config=ObservabilityConfig(
                 atif=AtifConfig(
@@ -299,6 +317,7 @@ class FabricAgentRuntime:
                     filename_template=_ATIF_FILENAME_TEMPLATE,
                     agent_name=self._runtime_name,
                     agent_version="fabric",
+                    extra=atif_extra,
                 ),
                 atof=AtofConfig(
                     enabled=True,
