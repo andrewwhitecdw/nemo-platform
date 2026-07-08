@@ -21,6 +21,7 @@ import {
   JOBS_ENABLED,
   MEMBERS_ENABLED,
   MODEL_COMPARE_ENABLED,
+  PLUGINS_ENABLED,
   SAFE_SYNTHESIZER_ENABLED,
   SECRETS_ENABLED,
   SETTINGS_ENABLED,
@@ -88,6 +89,9 @@ export const gateMembersRoutes = (routes: RouteObject | RouteObject[]) =>
 
 export const agentsRoutes = (routes: RouteObject | RouteObject[]) =>
   gateRoutes(AGENTS_ENABLED, routes);
+
+export const gatePluginRoutes = (routes: RouteObject | RouteObject[]) =>
+  gateRoutes(PLUGINS_ENABLED, routes);
 
 export const gateCodingAgentStudioRoutes = (routes: RouteObject | RouteObject[]) =>
   gateRoutes(CODING_AGENT_STUDIO_ENABLED, routes);
