@@ -22,6 +22,30 @@ class OpenShellTLSConfig(BaseModel):
     client_key_path: str | None = Field(default=None, description="Path to the client private key (mTLS).")
 
 
+class PlatformEgressConfig(BaseModel):
+    """The NeMo platform endpoint a sandbox must always be able to reach.
+
+    Environment-specific: on the docker driver a sandbox reaches the platform at
+    host.docker.internal:8080; an in-cluster (k8s) driver uses the platform Service
+    address. This becomes the single allowed rule in a generated default-deny
+    ``SandboxPolicy`` (AIRCORE-891) and is re-injected into any static or
+    user-supplied policy so a deployment can never lose its path home.
+    """
+
+    host: str = Field(default="host.docker.internal", description="Platform host reachable from inside a sandbox.")
+    port: int = Field(default=8080, ge=1, description="Platform port (the inference gateway / API listener).")
+    protocol: str = Field(default="rest", description="OpenShell endpoint protocol: rest | websocket | sql.")
+    tls: str = Field(default="", description="'terminate' for HTTPS L7 intercept; empty for plaintext HTTP.")
+    access: str = Field(default="full", description="OpenShell access level: read-only | read-write | full.")
+    binaries: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Binaries permitted to open the egress connection (the venv/uv python that makes LLM "
+            "calls, not curl). Empty uses the backend default set."
+        ),
+    )
+
+
 class OpenShellExecutorConfig(BaseModel):
     """Knobs for a named openshell executor instance."""
 
@@ -50,8 +74,17 @@ class OpenShellExecutorConfig(BaseModel):
     default_policy_path: str | None = Field(
         default=None,
         description=(
-            "Path to a SandboxPolicy YAML applied to created sandboxes when a deployment does not "
-            "override it. Structured (generated) policy is tracked in AIRCORE-891."
+            "Path to a hand-written SandboxPolicy YAML applied to created sandboxes. When unset, a "
+            "default-deny policy is generated from platform_egress + the sandbox filesystem defaults. "
+            "Either way the platform_egress rule is injected as mandatory."
+        ),
+    )
+    platform_egress: PlatformEgressConfig = Field(
+        default_factory=PlatformEgressConfig,
+        description=(
+            "Platform endpoint a sandbox must always reach. Drives the generated default policy "
+            "(when default_policy_path is unset) and is injected into every policy as the mandatory "
+            "egress rule."
         ),
     )
     serve_workdir: str = Field(

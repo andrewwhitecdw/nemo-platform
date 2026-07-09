@@ -8,10 +8,12 @@ image, launch the serve command as a detached process (the supervisor is PID 1, 
 the workload is started via ``ExecSandbox`` rather than the image entrypoint), and
 publish each container port with ``ExposeService`` to obtain a gateway-routable URL.
 
-Lifecycle wiring against the OpenShell gRPC surface (AIRCORE-887). The executor may
-apply a static ``SandboxPolicy`` (loaded from ``default_policy_path``) so the agent's
-own fs paths and egress are permitted; generating that policy structurally per
-deployment is AIRCORE-891. Not yet covered and tracked separately:
+Lifecycle wiring against the OpenShell gRPC surface (AIRCORE-887). Each sandbox gets
+a ``SandboxPolicy`` (AIRCORE-891): either a hand-written YAML (``default_policy_path``)
+or a generated default-deny policy built from the platform egress + the sandbox
+filesystem defaults, with the platform egress rule always injected as mandatory so
+the agent's own fs paths and its path back to the platform are permitted. Not yet
+covered and tracked separately:
 - persistent volumes;
 - supervisor-managed (restartable) workload command — the detached exec is not
   supervised, so deployment-level health relies on the reconciler.
@@ -38,7 +40,15 @@ from nemo_deployments_plugin.backends.labels import (
 from nemo_deployments_plugin.backends.openshell._proto import openshell_pb2 as pb
 from nemo_deployments_plugin.backends.openshell._proto import openshell_pb2_grpc as pb_grpc
 from nemo_deployments_plugin.backends.openshell.config import OpenShellExecutorConfig
-from nemo_deployments_plugin.backends.openshell.policy import load_sandbox_policy
+from nemo_deployments_plugin.backends.openshell.policy import (
+    DEFAULT_EGRESS_BINARIES,
+    PlatformEgress,
+    SandboxFilesystem,
+    build_sandbox_policy,
+    generate_policy_dict,
+    inject_platform_egress,
+    load_policy_dict,
+)
 from nemo_deployments_plugin.constants import MANAGED_BY_LABEL
 from nemo_deployments_plugin.entities import Container, DeploymentConfig
 from nemo_deployments_plugin.types import DeploymentStatus, Endpoint
@@ -65,12 +75,35 @@ class OpenShellDeploymentBackend(DeploymentBackend):
     def init(self) -> None:
         self._executor_config = OpenShellExecutorConfig.model_validate(self._config)
         self._entities = NemoEntitiesClient(AsyncEntitiesResource(self._sdk))
-        # Load the static policy once (fail fast on a bad path/shape). None -> the
-        # gateway default policy, which will not permit the agent's own exec paths.
-        policy_path = self._executor_config.default_policy_path
-        self._policy = load_sandbox_policy(policy_path) if policy_path else None
+        # Build the policy once (fail fast on a bad path/shape). The gateway default
+        # policy would not permit the agent's own exec paths, so we always apply one.
+        self._policy = self._build_executor_policy()
         self._channel = self._create_channel()
         self._stub = pb_grpc.OpenShellStub(self._channel)
+
+    def _build_executor_policy(self) -> Any:
+        """The SandboxPolicy applied to created sandboxes.
+
+        A hand-written YAML (``default_policy_path``) if given, else a generated
+        default-deny policy. Either way the mandatory platform egress rule is
+        injected so the sandbox can always reach the platform (AIRCORE-891).
+        """
+        cfg = self._executor_config.platform_egress
+        egress = PlatformEgress(
+            host=cfg.host,
+            port=cfg.port,
+            protocol=cfg.protocol,
+            tls=cfg.tls,
+            access=cfg.access,
+            binaries=tuple(cfg.binaries) or DEFAULT_EGRESS_BINARIES,
+        )
+        path = self._executor_config.default_policy_path
+        if path:
+            policy_dict = load_policy_dict(path)
+        else:
+            policy_dict = generate_policy_dict(filesystem=SandboxFilesystem(), egress=egress)
+        inject_platform_egress(policy_dict, egress)
+        return build_sandbox_policy(policy_dict)
 
     def _create_channel(self) -> grpc.Channel:
         target = self._executor_config.grpc_target()

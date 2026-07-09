@@ -30,3 +30,19 @@ def test_insecure_override_forces_plaintext() -> None:
 def test_invalid_endpoint_rejected() -> None:
     with pytest.raises(ValidationError):
         OpenShellExecutorConfig(gateway_endpoint="not-a-url")
+
+
+def test_platform_egress_defaults_to_local_docker() -> None:
+    config = OpenShellExecutorConfig()
+    assert config.platform_egress.host == "host.docker.internal"
+    assert config.platform_egress.port == 8080
+    assert config.platform_egress.binaries == []  # empty -> backend uses its default set
+
+
+def test_platform_egress_is_overridable() -> None:
+    config = OpenShellExecutorConfig(
+        platform_egress={"host": "10.0.0.5", "port": 9000, "binaries": ["/opt/py/bin/python3.13"]}
+    )
+    assert config.platform_egress.host == "10.0.0.5"
+    assert config.platform_egress.port == 9000
+    assert config.platform_egress.binaries == ["/opt/py/bin/python3.13"]

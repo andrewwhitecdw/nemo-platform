@@ -139,8 +139,18 @@ deployments:
       backend: openshell
       config:
         gateway_endpoint: http://127.0.0.1:18080
-        default_policy_path: plugins/nemo-deployments/examples/openshell/local-sandbox-policy.yaml
         serve_workdir: /home/sandbox
+        # SandboxPolicy is generated (default-deny; egress only to platform_egress below).
+        # To pin a hand-written policy instead, set default_policy_path, e.g.:
+        # default_policy_path: plugins/nemo-deployments/examples/openshell/local-sandbox-policy.yaml
+        platform_egress:
+          host: host.docker.internal
+          port: 8080
+          # The venv python opens the LLM socket (not curl). Add the exact uv-managed
+          # interpreter path here if egress is blocked; AIRCORE-890 tracks removing the
+          # need to pin an interpreter patch version.
+          binaries:
+            - /workspace/.venv/bin/python3.13
   default_executor: openshell-local
 
 # Inference gateway configuration - uses default values
