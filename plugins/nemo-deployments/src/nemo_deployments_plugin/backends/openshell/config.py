@@ -51,7 +51,15 @@ class OpenShellExecutorConfig(BaseModel):
         default=None,
         description=(
             "Path to a SandboxPolicy YAML applied to created sandboxes when a deployment does not "
-            "override it. Structured policy generation is tracked in AIRCORE-891."
+            "override it. Structured (generated) policy is tracked in AIRCORE-891."
+        ),
+    )
+    serve_workdir: str = Field(
+        default="/home/sandbox",
+        description=(
+            "Working directory for the detached serve command. Must be writable by the sandbox "
+            "user: a packaged agent image chowns /workspace to its own 'agent' user, so NAT's "
+            "per-run temp dir is written here instead. Empty string disables the chdir."
         ),
     )
 

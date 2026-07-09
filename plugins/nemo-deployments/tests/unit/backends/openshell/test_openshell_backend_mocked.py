@@ -89,6 +89,21 @@ async def test_read_status_maps_phase(
     assert update.status == expected
 
 
+async def test_read_status_includes_exposed_endpoints(
+    openshell_backend: OpenShellDeploymentBackend, mock_stub: MagicMock
+) -> None:
+    mock_stub.GetSandbox.return_value = _sandbox(pb.SANDBOX_PHASE_READY)
+    svc = MagicMock(url="http://nmp-x--http.openshell.localhost:18080/")
+    svc.endpoint.service_name = "http"
+    mock_stub.ListServices.return_value = MagicMock(services=[svc])
+
+    update = await openshell_backend.read_status(workspace="default", name="srv")
+
+    assert update.status == "READY"
+    assert [e.url for e in update.endpoints] == ["http://nmp-x--http.openshell.localhost:18080/"]
+    assert update.endpoints[0].name == "http"
+
+
 async def test_read_status_not_found_is_lost(
     openshell_backend: OpenShellDeploymentBackend, mock_stub: MagicMock
 ) -> None:

@@ -9,6 +9,7 @@ dependencies = [
     "nemo-platform",
     "nemo-platform-plugin",
     "pydantic>=2.10.6",
+    "pyyaml>=6.0",
 ]
 version = "0.0.0"
 

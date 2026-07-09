@@ -24,7 +24,10 @@ def mock_entities() -> AsyncMock:
 
 @pytest.fixture
 def mock_stub() -> MagicMock:
-    return MagicMock()
+    stub = MagicMock()
+    # read_status re-derives endpoints via ListServices; default to none.
+    stub.ListServices.return_value = MagicMock(services=[])
+    return stub
 
 
 @pytest.fixture

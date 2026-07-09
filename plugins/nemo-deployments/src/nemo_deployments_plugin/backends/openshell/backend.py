@@ -8,10 +8,10 @@ image, launch the serve command as a detached process (the supervisor is PID 1, 
 the workload is started via ``ExecSandbox`` rather than the image entrypoint), and
 publish each container port with ``ExposeService`` to obtain a gateway-routable URL.
 
-First cut (AIRCORE-887): lifecycle wiring against the OpenShell gRPC surface. Not yet
-covered and tracked separately:
-- structured SandboxPolicy generation (AIRCORE-891) — sandboxes currently get the
-  gateway default policy, which does not allow executing an agent's own fs paths;
+Lifecycle wiring against the OpenShell gRPC surface (AIRCORE-887). The executor may
+apply a static ``SandboxPolicy`` (loaded from ``default_policy_path``) so the agent's
+own fs paths and egress are permitted; generating that policy structurally per
+deployment is AIRCORE-891. Not yet covered and tracked separately:
 - persistent volumes;
 - supervisor-managed (restartable) workload command — the detached exec is not
   supervised, so deployment-level health relies on the reconciler.
@@ -38,6 +38,7 @@ from nemo_deployments_plugin.backends.labels import (
 from nemo_deployments_plugin.backends.openshell._proto import openshell_pb2 as pb
 from nemo_deployments_plugin.backends.openshell._proto import openshell_pb2_grpc as pb_grpc
 from nemo_deployments_plugin.backends.openshell.config import OpenShellExecutorConfig
+from nemo_deployments_plugin.backends.openshell.policy import load_sandbox_policy
 from nemo_deployments_plugin.constants import MANAGED_BY_LABEL
 from nemo_deployments_plugin.entities import Container, DeploymentConfig
 from nemo_deployments_plugin.types import DeploymentStatus, Endpoint
@@ -64,6 +65,10 @@ class OpenShellDeploymentBackend(DeploymentBackend):
     def init(self) -> None:
         self._executor_config = OpenShellExecutorConfig.model_validate(self._config)
         self._entities = NemoEntitiesClient(AsyncEntitiesResource(self._sdk))
+        # Load the static policy once (fail fast on a bad path/shape). None -> the
+        # gateway default policy, which will not permit the agent's own exec paths.
+        policy_path = self._executor_config.default_policy_path
+        self._policy = load_sandbox_policy(policy_path) if policy_path else None
         self._channel = self._create_channel()
         self._stub = pb_grpc.OpenShellStub(self._channel)
 
@@ -156,14 +161,8 @@ class OpenShellDeploymentBackend(DeploymentBackend):
             ),
         }
 
-        if self._executor_config.default_policy_path:
-            logger.warning(
-                "openshell executor default_policy_path is set but structured SandboxPolicy "
-                "application is not implemented yet (AIRCORE-891); creating with the gateway default policy"
-            )
-
         template = pb.SandboxTemplate(image=container.image, environment=env, labels=all_labels)
-        spec = pb.SandboxSpec(template=template, environment=env)
+        spec = pb.SandboxSpec(template=template, environment=env, policy=self._policy)
         request = pb.CreateSandboxRequest(spec=spec, name=sandbox_nm, labels=all_labels)
 
         try:
@@ -184,6 +183,9 @@ class OpenShellDeploymentBackend(DeploymentBackend):
 
         serve = shlex.join(serve_command)
         launch = f"setsid {serve} >{_SERVE_LOG} 2>&1 </dev/null &"
+        workdir = self._executor_config.serve_workdir
+        if workdir:
+            launch = f"cd {shlex.quote(workdir)} && {launch}"
         try:
             await self._exec_detached(sandbox_id, ["/bin/sh", "-lc", launch])
         except grpc.RpcError as exc:
@@ -222,7 +224,10 @@ class OpenShellDeploymentBackend(DeploymentBackend):
         phase = response.sandbox.status.phase
         status = _PHASE_TO_STATUS.get(phase, "UNKNOWN")
         message = _condition_message(response.sandbox.status) or f"Sandbox phase {pb.SandboxPhase.Name(phase)}"
-        return BackendStatusUpdate(status=status, status_message=message)
+        # Re-derive endpoints on every poll: the reconciler overwrites the deployment's
+        # endpoints from each read_status, so they must be returned here (not only on create).
+        endpoints = await self._list_endpoints(sandbox_nm) if status in ("READY", "STARTING") else []
+        return BackendStatusUpdate(status=status, status_message=message, endpoints=endpoints)
 
     async def delete_deployment(self, workspace: str, name: str) -> BackendStatusUpdate:
         sandbox_nm = _sandbox_name(workspace, name)
@@ -366,6 +371,15 @@ class OpenShellDeploymentBackend(DeploymentBackend):
             return exit_code
 
         return await asyncio.to_thread(_drain)
+
+    async def _list_endpoints(self, sandbox_nm: str) -> list[Endpoint]:
+        """Return the sandbox's currently exposed services as endpoints."""
+        try:
+            response = await self._unary(self._stub.ListServices, pb.ListServicesRequest(sandbox=sandbox_nm))
+        except grpc.RpcError:
+            logger.warning("Failed to list services for sandbox %s", sandbox_nm, exc_info=True)
+            return []
+        return [Endpoint(name=svc.endpoint.service_name, url=svc.url, protocol="http") for svc in response.services]
 
     async def _expose_ports(self, sandbox_nm: str, container: Container) -> list[Endpoint]:
         endpoints: list[Endpoint] = []
