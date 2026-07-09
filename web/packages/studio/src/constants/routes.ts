@@ -39,6 +39,7 @@ export const ROUTE_PARAMS = {
   benchmarkName: 'benchmarkName',
   experimentGroupName: 'experimentGroupName',
   experimentName: 'experimentName',
+  guardrailConfigName: 'guardrailConfigName',
 } as const;
 
 // Just an alias to make the routes more readable
@@ -76,7 +77,6 @@ export const ROUTES = {
     experimentTraceDetail: `/workspaces/:${P.workspace}/experiment/:${P.experimentGroupName}/:${P.experimentName}/traces/:${P.traceId}`,
     customizationJobList: `/workspaces/:${P.workspace}/customizations`,
     customizationJobDetails: `/workspaces/:${P.workspace}/customizations/:${P.customizationJobName}`,
-    newCustomizationJob: `/workspaces/:${P.workspace}/customizations/fine-tuned/new`,
     filesets: `/workspaces/:${P.workspace}/filesets`,
     filesetNew: `/workspaces/:${P.workspace}/filesets/new`,
     filesetDetails: `/workspaces/:${P.workspace}/filesets/:${P.filesetId}`,
@@ -105,6 +105,7 @@ export const ROUTES = {
     dataDesignerJobNew: `/workspaces/:${P.workspace}/data-designer/new`,
     secrets: `/workspaces/:${P.workspace}/secrets`,
     guardrails: `/workspaces/:${P.workspace}/guardrails`,
+    guardrailDetail: `/workspaces/:${P.workspace}/guardrails/:${P.guardrailConfigName}`,
     settings: `/workspaces/:${P.workspace}/settings`,
     /** Workspace members and role-based access (Entities role bindings) */
     members: `/workspaces/:${P.workspace}/members`,

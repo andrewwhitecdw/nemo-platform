@@ -16,8 +16,10 @@ from typing import Any
 
 import httpx
 from docker.errors import APIError, NotFound
-from nemo_platform import NotFoundError
 from nemo_platform.types.inference.model_deployment import ModelDeployment
+from nemo_platform_plugin.client.adapter import client_from_platform
+from nemo_platform_plugin.client.errors import NotFoundError
+from nemo_platform_plugin.secrets.client import AsyncSecretsClient
 from nmp.common.config import get_platform_config
 from nmp.common.docker.gpu_pool import DockerGPUPool
 from nmp.common.resources import SharedResourceManager
@@ -43,6 +45,11 @@ from urllib3.exceptions import ReadTimeoutError as Urllib3ReadTimeoutError
 import docker
 
 logger = getLogger(__name__)
+
+
+def _matches_labels(container_labels: dict[str, str], expected_labels: dict[str, str]) -> bool:
+    """Return True when all expected Docker labels are present."""
+    return all(container_labels.get(key) == value for key, value in expected_labels.items())
 
 
 class DockerServiceBackend(ServiceBackend):
@@ -145,7 +152,8 @@ class DockerServiceBackend(ServiceBackend):
             return os.environ.get(get_platform_config().ngc_api_key_env_var) or None
         workspace, name = parts[0], parts[1]
         try:
-            response = await self._nmp_sdk.secrets.access(name, workspace=workspace)
+            secrets = client_from_platform(self._nmp_sdk, AsyncSecretsClient)
+            response = (await secrets.access_secret(name=name, workspace=workspace)).data()
             if response.value:
                 logger.debug("Resolved NGC API key from secret %s/%s", workspace, name)
                 return response.value
@@ -439,14 +447,18 @@ class DockerServiceBackend(ServiceBackend):
                 self._reconciler.list_containers,
                 all=True,
                 filters={"label": f"{MODEL_MANAGED_BY_LABEL}={MODEL_MANAGED_BY_MODELS_CONTROLLER}"},
+                ignore_removed=True,
             )
         except Exception as e:
             logger.warning(f"Failed to list managed containers for orphan reconciliation: {e}")
             return []
 
         seen: set[str] = set()
+        owner_labels = self._backend_config.model_labels
         for container in containers:
             labels = container.labels or {}
+            if owner_labels and not _matches_labels(labels, owner_labels):
+                continue
             ws = labels.get("nmp.nvidia.com/deployment-workspace")
             n = labels.get("nmp.nvidia.com/deployment-name")
             if ws and n:
