@@ -32,6 +32,8 @@ interface IntakeTraceDetailViewProps {
   traceId: string;
   /** Leading breadcrumb items. Defaults to the Intake root when omitted. */
   parentBreadcrumbs?: BreadcrumbsItemProps[];
+  /** When true, this instance does not update the breadcrumb trail. Use in compare mode where the parent controls breadcrumbs. */
+  disableBreadcrumbs?: boolean;
 }
 
 /**
@@ -41,6 +43,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   workspace,
   traceId,
   parentBreadcrumbs,
+  disableBreadcrumbs = false,
 }) => {
   const {
     data: trace,
@@ -63,11 +66,12 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   );
 
   useEffect(() => {
+    if (disableBreadcrumbs) return;
     const parent = parentBreadcrumbs ?? [
       { slotLabel: 'Intake', href: getIntakeTracesRoute(workspace) },
     ];
     setBreadcrumbs([...parent, { slotLabel: `Trace ${traceBreadcrumbLabel}` }]);
-  }, [setBreadcrumbs, traceBreadcrumbLabel, workspace, parentBreadcrumbs]);
+  }, [disableBreadcrumbs, setBreadcrumbs, traceBreadcrumbLabel, workspace, parentBreadcrumbs]);
 
   if (error?.response?.status === 404) {
     return (

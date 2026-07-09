@@ -339,6 +339,22 @@ export const getExperimentTraceDetailRoute = (
   });
 };
 
+export const getExperimentTraceCompareRoute = (
+  workspace: string,
+  experimentGroupName: string,
+  experimentName: string,
+  traceId: string,
+  compareWithExperimentName: string
+): string => {
+  const base = getExperimentTraceDetailRoute(
+    workspace,
+    experimentGroupName,
+    experimentName,
+    traceId
+  );
+  return `${base}?compareWith=${encodeURIComponent(compareWithExperimentName)}`;
+};
+
 export const getPromptTuningFormRoute = (workspace: string, options?: { model?: string }) => {
   const basePath = generatePath(ROUTES.workspace.promptTuningForm, { workspace });
   if (options?.model) {

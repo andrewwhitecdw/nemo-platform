@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+import { IntakeTraceDetailView } from '@studio/components/IntakeDetail/TraceDetailView';
+import { Loading } from '@studio/components/Layouts/Loading';
+import { type BreadcrumbsItemProps, useBreadcrumbs } from '@studio/providers/breadcrumbs/useBreadcrumbs';
+import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
+import { getExperimentDetailRoute, getExperimentGroupDetailRoute, getExperimentRoute } from '@studio/routes/utils';
+import { CircleAlert } from 'lucide-react';
+import { type FC, useEffect } from 'react';
+
+interface ExperimentTraceCompareProps {
+  workspace: string;
+  experimentGroupName: string;
+  primaryExperimentName: string;
+  primaryTraceId: string;
+  compareExperimentName: string;
+  /** test_case_id from the primary trace, used to look up the matching session in the compare experiment. */
+  testCaseId: string | null | undefined;
+}
+
+/** Column header bar shared by both trace panels. */
+const CompareColumnHeader: FC<{ label: string }> = ({ label }) => (
+  <div className="shrink-0 border-b border-base bg-surface-raised px-density-2xl py-density-md">
+    <span className="text-sm font-semibold text-content-primary">{label}</span>
+  </div>
+);
+
+/** Shown in the right column when the compare experiment has no matching session. */
+const CompareNotFound: FC<{ testCaseId: string }> = ({ testCaseId }) => (
+  <div className="flex h-full flex-col items-center justify-center gap-3 p-density-2xl text-center">
+    <CircleAlert className="h-10 w-10 text-status-warning" aria-hidden />
+    <p className="font-semibold text-content-primary">Test case not available</p>
+    <p className="max-w-sm text-sm text-content-secondary">
+      Test case <code className="font-mono">{testCaseId}</code> was not run for this experiment.
+    </p>
+  </div>
+);
+
+/** Shown in the right column when the primary trace has no test_case_id to match on. */
+const CompareNoTestCaseId: FC = () => (
+  <div className="flex h-full flex-col items-center justify-center gap-3 p-density-2xl text-center">
+    <CircleAlert className="h-10 w-10 text-status-warning" aria-hidden />
+    <p className="font-semibold text-content-primary">Cannot compare</p>
+    <p className="max-w-sm text-sm text-content-secondary">
+      This trace has no test case ID. Comparison requires a producer-supplied test case ID.
+    </p>
+  </div>
+);
+
+/**
+ * Side-by-side trace comparison view.
+ *
+ * Left column: primary trace for `primaryExperimentName`.
+ * Right column: the matching session from `compareExperimentName` (looked up via
+ * `test_case_id`), or an error state if no match exists.
+ */
+export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
+  workspace,
+  experimentGroupName,
+  primaryExperimentName,
+  primaryTraceId,
+  compareExperimentName,
+  testCaseId,
+}) => {
+  const { setBreadcrumbs } = useBreadcrumbs();
+
+  const parentBreadcrumbs: BreadcrumbsItemProps[] = [
+    { slotLabel: 'Experiment Groups', href: getExperimentRoute(workspace) },
+    {
+      slotLabel: experimentGroupName,
+      href: getExperimentGroupDetailRoute(workspace, experimentGroupName),
+    },
+    {
+      slotLabel: primaryExperimentName,
+      href: getExperimentDetailRoute(workspace, experimentGroupName, primaryExperimentName),
+    },
+  ];
+
+  // Set the breadcrumb trail once from this component; both inner views
+  // have disableBreadcrumbs so they don't overwrite it.
+  useEffect(() => {
+    setBreadcrumbs([...parentBreadcrumbs, { slotLabel: 'Compare' }]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setBreadcrumbs, workspace, experimentGroupName, primaryExperimentName]);
+
+  const compareState = useCompareSession({
+    workspace,
+    compareExperimentName,
+    testCaseId,
+  });
+
+  const renderRightColumn = () => {
+    switch (compareState.status) {
+      case 'loading':
+        return <Loading description="Loading comparison trace…" />;
+      case 'no-test-case-id':
+        return <CompareNoTestCaseId />;
+      case 'not-found':
+        return <CompareNotFound testCaseId={compareState.testCaseId} />;
+      case 'found':
+        return (
+          <IntakeTraceDetailView
+            workspace={workspace}
+            traceId={compareState.session.trace_id}
+            disableBreadcrumbs
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="flex h-full min-h-0 divide-x divide-base">
+      {/* Left column — primary experiment */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <CompareColumnHeader label={primaryExperimentName} />
+        <div className="min-h-0 flex-1 overflow-auto">
+          <IntakeTraceDetailView
+            workspace={workspace}
+            traceId={primaryTraceId}
+            disableBreadcrumbs
+          />
+        </div>
+      </div>
+
+      {/* Right column — comparison experiment */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <CompareColumnHeader label={compareExperimentName} />
+        <div className="min-h-0 flex-1 overflow-auto">{renderRightColumn()}</div>
+      </div>
+    </div>
+  );
+};
