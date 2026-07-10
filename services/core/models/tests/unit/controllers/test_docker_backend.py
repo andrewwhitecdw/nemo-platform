@@ -1137,7 +1137,13 @@ def test_docker_backend_get_hf_compatible_files_url(mock_nmp_sdk, mock_docker_cl
     platform_config = PlatformConfig(  # type: ignore[abstract]
         service_discovery={"files": files_url},
     )
-    with patch("nmp.core.models.controllers.backends.docker.backend.get_platform_config", return_value=platform_config):
+    with (
+        patch("nmp.core.models.controllers.backends.docker.backend.get_platform_config", return_value=platform_config),
+        patch(
+            "nmp.core.models.controllers.backends.docker.creation_reconciler.get_platform_config",
+            return_value=platform_config,
+        ),
+    ):
         backend = DockerServiceBackend(nmp_sdk=mock_nmp_sdk, config={})
         assert backend._reconciler._get_hf_compatible_files_url() == expected
 
