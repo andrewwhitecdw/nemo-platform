@@ -18,6 +18,9 @@
       "gum": {
         "pkg-path": "gum"
       },
+      "helm-docs": {
+        "pkg-path": "helm-docs"
+      },
       "nodejs": {
         "pkg-path": "nodejs",
         "pkg-group": "nodejs",
@@ -570,12 +573,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:06:03.203715Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "3.12",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -601,12 +607,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:34:26.601002Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "3.12",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -632,12 +641,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:02:12.404862Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "3.12",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -663,12 +675,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:32:51.733292Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "3.12",
       "outputs_to_install": [
+        "out",
         "out",
         "out",
         "out"
@@ -696,12 +711,16 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:06:03.570130Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "4.10.0",
       "outputs_to_install": [
+        "out",
+        "out",
         "out"
       ],
       "outputs": {
@@ -728,12 +747,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:34:27.153777Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "4.10.0",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -760,12 +782,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:02:12.762723Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "4.10.0",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -792,12 +817,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:32:52.337279Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "4.10.0",
       "outputs_to_install": [
+        "out",
         "out",
         "out",
         "out"
@@ -826,6 +854,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:06:03.974647Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -860,6 +890,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:34:28.288092Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -867,6 +899,7 @@
       "version": "4.4.1",
       "outputs_to_install": [
         "man",
+        "out",
         "out"
       ],
       "outputs": {
@@ -895,6 +928,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:02:13.186103Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -929,6 +964,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:32:53.551884Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -936,6 +973,7 @@
       "version": "4.4.1",
       "outputs_to_install": [
         "man",
+        "out",
         "out",
         "out",
         "out"
@@ -966,12 +1004,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:06:03.982516Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "1.35",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -997,12 +1038,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:34:28.303349Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "1.35",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -1028,12 +1072,15 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:02:13.194135Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "1.35",
       "outputs_to_install": [
+        "out",
         "out"
       ],
       "outputs": {
@@ -1059,12 +1106,16 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:32:53.566097Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
       "unfree": false,
       "version": "1.35",
       "outputs_to_install": [
+        "out",
+        "out",
         "out",
         "out",
         "out"
@@ -1092,6 +1143,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:06:04.219243Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -1122,6 +1175,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T07:34:28.702751Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -1152,6 +1207,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:02:13.425386Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -1182,6 +1239,8 @@
       "rev_date": "2026-05-23T18:24:25Z",
       "scrape_date": "2026-05-26T08:32:53.979932Z",
       "stabilities": [
+        "lts",
+        "stable",
         "staging",
         "unstable"
       ],
@@ -1192,6 +1251,134 @@
       ],
       "outputs": {
         "out": "/nix/store/2ii7sbkq44zrkv4iv6g7bqi47m4ch28b-gum-0.17.0"
+      },
+      "system": "x86_64-linux",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "helm-docs",
+      "broken": false,
+      "derivation": "/nix/store/g64vi232yrx2ajff3hvkb1ffha1fdkfs-helm-docs-1.14.2.drv",
+      "description": "Tool for automatically generating markdown documentation for Helm charts",
+      "install_id": "helm-docs",
+      "license": "GPL-3.0-only",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "name": "helm-docs-1.14.2",
+      "pname": "helm-docs",
+      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "rev_count": 1004030,
+      "rev_date": "2026-05-23T18:24:25Z",
+      "scrape_date": "2026-05-26T07:06:18.651581Z",
+      "stabilities": [
+        "lts",
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.14.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/cjr3nfbddpxfkvw5y8clnjqhqaz1avg7-helm-docs-1.14.2"
+      },
+      "system": "aarch64-darwin",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "helm-docs",
+      "broken": false,
+      "derivation": "/nix/store/dz2xhdar1jy6j6p5a33kzwhf7w2vhcsr-helm-docs-1.14.2.drv",
+      "description": "Tool for automatically generating markdown documentation for Helm charts",
+      "install_id": "helm-docs",
+      "license": "GPL-3.0-only",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "name": "helm-docs-1.14.2",
+      "pname": "helm-docs",
+      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "rev_count": 1004030,
+      "rev_date": "2026-05-23T18:24:25Z",
+      "scrape_date": "2026-05-26T07:34:46.314387Z",
+      "stabilities": [
+        "lts",
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.14.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/yj0cc5923j3241rx951hxysa77ma9scz-helm-docs-1.14.2"
+      },
+      "system": "aarch64-linux",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "helm-docs",
+      "broken": false,
+      "derivation": "/nix/store/cszmnl24mrca52b3cj9zysy6cqcqjaqg-helm-docs-1.14.2.drv",
+      "description": "Tool for automatically generating markdown documentation for Helm charts",
+      "install_id": "helm-docs",
+      "license": "GPL-3.0-only",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "name": "helm-docs-1.14.2",
+      "pname": "helm-docs",
+      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "rev_count": 1004030,
+      "rev_date": "2026-05-23T18:24:25Z",
+      "scrape_date": "2026-05-26T08:02:27.759262Z",
+      "stabilities": [
+        "lts",
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.14.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/1zkbfnyvs1yai9h3kng7whi039850yl8-helm-docs-1.14.2"
+      },
+      "system": "x86_64-darwin",
+      "group": "toplevel",
+      "priority": 5
+    },
+    {
+      "attr_path": "helm-docs",
+      "broken": false,
+      "derivation": "/nix/store/mmaqfr4sylbklfw0rlca583jifhhqn04-helm-docs-1.14.2.drv",
+      "description": "Tool for automatically generating markdown documentation for Helm charts",
+      "install_id": "helm-docs",
+      "license": "GPL-3.0-only",
+      "locked_url": "https://github.com/flox/nixpkgs?rev=64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "name": "helm-docs-1.14.2",
+      "pname": "helm-docs",
+      "rev": "64c08a7ca051951c8eae34e3e3cb1e202fe36786",
+      "rev_count": 1004030,
+      "rev_date": "2026-05-23T18:24:25Z",
+      "scrape_date": "2026-05-26T08:33:11.751956Z",
+      "stabilities": [
+        "lts",
+        "stable",
+        "staging",
+        "unstable"
+      ],
+      "unfree": false,
+      "version": "1.14.2",
+      "outputs_to_install": [
+        "out"
+      ],
+      "outputs": {
+        "out": "/nix/store/rl1xjj819spxla8ksra4hwglhavwcl19-helm-docs-1.14.2"
       },
       "system": "x86_64-linux",
       "group": "toplevel",
@@ -1364,6 +1551,9 @@
             },
             "gum": {
               "pkg-path": "gum"
+            },
+            "helm-docs": {
+              "pkg-path": "helm-docs"
             }
           },
           "vars": {
