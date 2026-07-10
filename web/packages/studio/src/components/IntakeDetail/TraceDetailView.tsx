@@ -34,6 +34,10 @@ interface IntakeTraceDetailViewProps {
   parentBreadcrumbs?: BreadcrumbsItemProps[];
   /** When true, this instance does not update the breadcrumb trail. Use in compare mode where the parent controls breadcrumbs. */
   disableBreadcrumbs?: boolean;
+  /** Currently linked (selected) span id, owned by the caller. Single view binds this to ?spanId=; compare view keeps one slot per column. */
+  linkedSpanId: string | null;
+  /** Called when the span selection changes. */
+  onLinkedSpanIdChange: (spanId: string | null) => void;
 }
 
 /**
@@ -44,6 +48,8 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   traceId,
   parentBreadcrumbs,
   disableBreadcrumbs = false,
+  linkedSpanId,
+  onLinkedSpanIdChange,
 }) => {
   const {
     data: trace,
@@ -109,7 +115,12 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
       <Stack gap="density-2xl" padding="density-2xl" className="h-full overflow-auto">
         <PageHeader className="p-0" slotHeading={`Trace ${title}`} />
         <TraceSummaryHeader trace={trace} />
-        <TraceSpanAccordions workspace={workspace} trace={trace} />
+        <TraceSpanAccordions
+          workspace={workspace}
+          trace={trace}
+          linkedSpanId={linkedSpanId}
+          onLinkedSpanIdChange={onLinkedSpanIdChange}
+        />
         <IntakeAccordion
           variant="section"
           defaultValue={[]}

@@ -7,7 +7,7 @@ import { type BreadcrumbsItemProps, useBreadcrumbs } from '@studio/providers/bre
 import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
 import { getExperimentDetailRoute, getExperimentGroupDetailRoute, getExperimentRoute } from '@studio/routes/utils';
 import { CircleAlert } from 'lucide-react';
-import { type FC, useEffect } from 'react';
+import { type FC, useEffect, useState } from 'react';
 
 interface ExperimentTraceCompareProps {
   workspace: string;
@@ -47,6 +47,27 @@ const CompareNoTestCaseId: FC = () => (
     </p>
   </div>
 );
+
+/**
+ * One trace column with its own span selection. Rendered with key={traceId}
+ * so switching the compared trace remounts it and drops the stale selection —
+ * no reset effect needed.
+ */
+const CompareTraceColumn: FC<{ workspace: string; traceId: string }> = ({
+  workspace,
+  traceId,
+}) => {
+  const [linkedSpanId, setLinkedSpanId] = useState<string | null>(null);
+  return (
+    <IntakeTraceDetailView
+      workspace={workspace}
+      traceId={traceId}
+      disableBreadcrumbs
+      linkedSpanId={linkedSpanId}
+      onLinkedSpanIdChange={setLinkedSpanId}
+    />
+  );
+};
 
 /**
  * Side-by-side trace comparison view.
@@ -100,10 +121,10 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
         return <CompareNotFound testCaseId={compareState.testCaseId} />;
       case 'found':
         return (
-          <IntakeTraceDetailView
+          <CompareTraceColumn
+            key={compareState.session.trace_id}
             workspace={workspace}
             traceId={compareState.session.trace_id}
-            disableBreadcrumbs
           />
         );
     }
@@ -115,11 +136,7 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
       <div className="flex min-w-0 flex-1 flex-col">
         <CompareColumnHeader label={primaryExperimentName} />
         <div className="min-h-0 flex-1 overflow-auto">
-          <IntakeTraceDetailView
-            workspace={workspace}
-            traceId={primaryTraceId}
-            disableBreadcrumbs
-          />
+          <CompareTraceColumn key={primaryTraceId} workspace={workspace} traceId={primaryTraceId} />
         </div>
       </div>
 

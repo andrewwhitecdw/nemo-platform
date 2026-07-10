@@ -32,7 +32,6 @@ import {
   spanAccordionId,
 } from '@studio/components/IntakeDetail/traceSpanShared';
 import { SpanTreeView } from '@studio/components/IntakeDetail/TraceSpanTreeView';
-import { QUERY_PARAMETERS } from '@studio/routes/constants';
 import {
   buildSpanHierarchyRows,
   buildSpanTree,
@@ -41,9 +40,18 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 
 const TRACE_SPANS_PAGE_SIZE = 1000;
+
+/** Params for the trace's span-list query; shared with the reload invalidation so the keys always match. */
+const traceSpansParams = (traceId: string) =>
+  ({
+    filter: { trace_id: traceId },
+    mode: 'summary',
+    page: 1,
+    page_size: TRACE_SPANS_PAGE_SIZE,
+    sort: 'started_at',
+  }) as const;
 
 type ViewMode = 'tree' | 'list';
 
@@ -52,12 +60,19 @@ type ViewMode = 'tree' | 'list';
 interface TraceSpanAccordionsProps {
   workspace: string;
   trace: Trace;
+  /** Currently linked (selected) span id. Owned by the parent — single view binds it to ?spanId=, compare view keeps one slot per column. */
+  linkedSpanId: string | null;
+  /** Called when the selection changes (span click, accordion open, add-note, session reload). */
+  onLinkedSpanIdChange: (spanId: string | null) => void;
 }
 
-export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({ workspace, trace }) => {
+export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
+  workspace,
+  trace,
+  linkedSpanId,
+  onLinkedSpanIdChange,
+}) => {
   const queryClient = useQueryClient();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const linkedSpanId = searchParams.get(QUERY_PARAMETERS.spanId) || null;
   const [viewMode, setViewMode] = useState<ViewMode>('tree');
   const [openSpanIds, setOpenSpanIds] = useState<string[]>([]);
   // Bumped to broadcast expand/collapse-all to the selected span's sections in
@@ -75,13 +90,7 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({ workspace, t
     data: spansResponse,
     isFetching,
     error,
-  } = useListSpans(workspace, {
-    filter: { trace_id: trace.id },
-    mode: 'summary',
-    page: 1,
-    page_size: TRACE_SPANS_PAGE_SIZE,
-    sort: 'started_at',
-  });
+  } = useListSpans(workspace, traceSpansParams(trace.id));
 
   const spans = spansResponse?.data;
   const spanRows = useMemo(() => buildSpanHierarchyRows(spans ?? []), [spans]);
@@ -158,20 +167,7 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({ workspace, t
     return { feedbackBySpan: feedback, annotationCountBySpan: counts, notesBySpan: notes };
   }, [annotationsResponse]);
 
-  const updateLinkedSpanId = useCallback(
-    (spanId: string | null) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (spanId) next.set(QUERY_PARAMETERS.spanId, spanId);
-          else next.delete(QUERY_PARAMETERS.spanId);
-          return next;
-        },
-        { replace: true }
-      );
-    },
-    [setSearchParams]
-  );
+  const updateLinkedSpanId = onLinkedSpanIdChange;
 
   const handleSelectSpan = useCallback(
     (spanId: string) => {
@@ -246,7 +242,11 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({ workspace, t
     updateLinkedSpanId(null);
     setOpenSpanIds([]);
     void queryClient.invalidateQueries({ queryKey: getGetTraceQueryKey(workspace, trace.id) });
-    void queryClient.invalidateQueries({ queryKey: getListSpansQueryKey(workspace) });
+    // Scoped to this trace's spans query — a workspace-wide key would refetch
+    // every column in compare mode.
+    void queryClient.invalidateQueries({
+      queryKey: getListSpansQueryKey(workspace, traceSpansParams(trace.id)),
+    });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [queryClient, updateLinkedSpanId, workspace, trace.id]);
 
@@ -275,7 +275,14 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({ workspace, t
         ) : linkedSpanError ? (
           <ErrorMessage message={getErrorMessage(linkedSpanError)} />
         ) : !linkedSpanMatchesTrace ? (
-          <ErrorMessage message="The linked span does not belong to this trace." />
+          <ErrorMessage
+            message="The linked span does not belong to this trace."
+            slotFooter={
+              <Button kind="secondary" onClick={handleReloadSession}>
+                Refresh
+              </Button>
+            }
+          />
         ) : null}
       </div>
     ) : undefined;
