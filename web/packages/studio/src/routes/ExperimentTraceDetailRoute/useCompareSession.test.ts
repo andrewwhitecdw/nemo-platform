@@ -3,11 +3,10 @@
 
 import { PLATFORM_BASE_URL } from '@studio/constants/environment';
 import { server } from '@studio/mocks/node';
+import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
 import { renderHook, waitFor } from '@studio/tests/util/render';
 import { TestProviders } from '@studio/tests/util/TestProviders';
 import { http, HttpResponse } from 'msw';
-
-import { useCompareSession } from './useCompareSession';
 
 const WORKSPACE = 'default';
 const COMPARE_EXP = 'experiment-b';
@@ -101,5 +100,20 @@ describe('useCompareSession', () => {
     );
 
     expect(result.current.status).toBe('no-test-case-id');
+  });
+
+  it('returns status "loading" (not "no-test-case-id") when testCaseId is absent but still loading', () => {
+    const { result } = renderHook(
+      () =>
+        useCompareSession({
+          workspace: WORKSPACE,
+          compareExperimentName: COMPARE_EXP,
+          testCaseId: null,
+          isTestCaseIdLoading: true,
+        }),
+      { wrapper }
+    );
+
+    expect(result.current.status).toBe('loading');
   });
 });

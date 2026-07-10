@@ -24,6 +24,8 @@ interface ExperimentTraceCompareProps {
   compareExperimentName: string;
   /** test_case_id from the primary trace, used to look up the matching session in the compare experiment. */
   testCaseId: string | null | undefined;
+  /** True while the primary trace fetch (the source of `testCaseId`) is still in flight. */
+  isPrimaryTraceLoading: boolean;
 }
 
 /** Column header bar shared by both trace panels. */
@@ -87,6 +89,7 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
   primaryTraceId,
   compareExperimentName,
   testCaseId,
+  isPrimaryTraceLoading,
 }) => {
   const { setBreadcrumbs } = useBreadcrumbs();
 
@@ -113,6 +116,7 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
     workspace,
     compareExperimentName,
     testCaseId,
+    isTestCaseIdLoading: isPrimaryTraceLoading,
   });
 
   const renderRightColumn = () => {

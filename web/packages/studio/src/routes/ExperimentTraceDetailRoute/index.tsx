@@ -60,7 +60,9 @@ export const ExperimentTraceDetailRoute: FC = () => {
   }, [siblingsPage, primaryExperiment]);
 
   // Fetch the primary trace to extract test_case_id (needed to look up the compare session).
-  const { data: primaryTrace } = useGetTrace(workspace, traceId, { mode: 'summary' });
+  const { data: primaryTrace, isLoading: isPrimaryTraceLoading } = useGetTrace(workspace, traceId, {
+    mode: 'summary',
+  });
   const testCaseId = primaryTrace?.experiment_context?.test_case_id;
 
   const parentBreadcrumbs = useMemo<BreadcrumbsItemProps[]>(
@@ -124,6 +126,7 @@ export const ExperimentTraceDetailRoute: FC = () => {
           primaryTraceId={traceId}
           compareExperimentName={compareWith}
           testCaseId={testCaseId}
+          isPrimaryTraceLoading={isPrimaryTraceLoading}
         />
       </div>
     );

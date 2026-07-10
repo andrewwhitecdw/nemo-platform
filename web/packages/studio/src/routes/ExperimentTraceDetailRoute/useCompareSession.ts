@@ -20,10 +20,13 @@ export function useCompareSession({
   workspace,
   compareExperimentName,
   testCaseId,
+  isTestCaseIdLoading = false,
 }: {
   workspace: string;
   compareExperimentName: string;
   testCaseId: string | null | undefined;
+  /** True while the primary trace (the source of `testCaseId`) is still loading. */
+  isTestCaseIdLoading?: boolean;
 }): CompareSessionState {
   const enabled = Boolean(testCaseId);
 
@@ -33,6 +36,10 @@ export function useCompareSession({
     { filter: { test_case_id: testCaseId ?? '' }, page_size: 1 },
     { query: { enabled } }
   );
+
+  if (isTestCaseIdLoading && !testCaseId) {
+    return { status: 'loading' };
+  }
 
   if (!testCaseId) {
     return { status: 'no-test-case-id' };
