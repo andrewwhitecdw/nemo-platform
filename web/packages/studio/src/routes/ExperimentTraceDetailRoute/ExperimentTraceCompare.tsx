@@ -3,9 +3,16 @@
 
 import { IntakeTraceDetailView } from '@studio/components/IntakeDetail/TraceDetailView';
 import { Loading } from '@studio/components/Layouts/Loading';
-import { type BreadcrumbsItemProps, useBreadcrumbs } from '@studio/providers/breadcrumbs/useBreadcrumbs';
+import {
+  type BreadcrumbsItemProps,
+  useBreadcrumbs,
+} from '@studio/providers/breadcrumbs/useBreadcrumbs';
 import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
-import { getExperimentDetailRoute, getExperimentGroupDetailRoute, getExperimentRoute } from '@studio/routes/utils';
+import {
+  getExperimentDetailRoute,
+  getExperimentGroupDetailRoute,
+  getExperimentRoute,
+} from '@studio/routes/utils';
 import { CircleAlert } from 'lucide-react';
 import { type FC, useEffect, useState } from 'react';
 
@@ -53,10 +60,7 @@ const CompareNoTestCaseId: FC = () => (
  * so switching the compared trace remounts it and drops the stale selection —
  * no reset effect needed.
  */
-const CompareTraceColumn: FC<{ workspace: string; traceId: string }> = ({
-  workspace,
-  traceId,
-}) => {
+const CompareTraceColumn: FC<{ workspace: string; traceId: string }> = ({ workspace, traceId }) => {
   const [linkedSpanId, setLinkedSpanId] = useState<string | null>(null);
   return (
     <IntakeTraceDetailView

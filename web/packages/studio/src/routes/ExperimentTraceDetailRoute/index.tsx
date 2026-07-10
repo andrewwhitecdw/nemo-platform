@@ -56,9 +56,7 @@ export const ExperimentTraceDetailRoute: FC = () => {
   // Filter to experiments sharing the same dataset as the primary.
   const comparableExperiments = useMemo(() => {
     if (!siblingsPage?.data || !primaryExperiment?.dataset_name) return [];
-    return siblingsPage.data.filter(
-      (e) => e.dataset_name === primaryExperiment.dataset_name
-    );
+    return siblingsPage.data.filter((e) => e.dataset_name === primaryExperiment.dataset_name);
   }, [siblingsPage, primaryExperiment]);
 
   // Fetch the primary trace to extract test_case_id (needed to look up the compare session).
@@ -108,10 +106,7 @@ export const ExperimentTraceDetailRoute: FC = () => {
         isLoading={isLoadingSiblings}
       />
       {compareWith && (
-        <button
-          className="text-sm text-content-link hover:underline"
-          onClick={handleClearCompare}
-        >
+        <button className="text-sm text-content-link hover:underline" onClick={handleClearCompare}>
           Clear
         </button>
       )}
