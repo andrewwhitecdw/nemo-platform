@@ -7,7 +7,7 @@ gnutar.pkg-path = "gnutar"
 gum.pkg-path = "gum"
 findutils.pkg-path = "findutils"
 diffutils.pkg-path = "diffutils"
-helm-docs.pkg-path = "helm-docs"
+helm-docs = { pkg-path = "helm-docs", version = "1.14.2" }
 
 [vars]
 GUM_LOG_MESSAGE_FOREGROUND="514"

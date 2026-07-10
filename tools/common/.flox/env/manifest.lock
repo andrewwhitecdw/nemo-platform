@@ -19,7 +19,8 @@
         "pkg-path": "gum"
       },
       "helm-docs": {
-        "pkg-path": "helm-docs"
+        "pkg-path": "helm-docs",
+        "version": "1.14.2"
       }
     },
     "vars": {

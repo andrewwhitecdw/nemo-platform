@@ -67,9 +67,9 @@ repos:
 
   - repo: https://github.com/norwoodj/helm-docs
     # The container itself is 'latest' no matter what here
-    rev: ""
+    rev: v1.14.2
     hooks:
-      - id: helm-docs-container
+      - id: helm-docs
         files: |
           (?x)^(
             k8s/helm/values\.yaml|
