@@ -40,6 +40,8 @@ interface IntakeTraceDetailViewProps {
   onLinkedSpanIdChange: (spanId: string | null) => void;
   /** Rendered in the PageHeader's slotActions (e.g. a "Compare to…" selector). */
   slotPageHeaderActions?: React.ReactNode;
+  /** When true, the PageHeader (trace title) is not rendered. Use in compare columns where the column card header serves that role. */
+  hidePageHeader?: boolean;
 }
 
 /**
@@ -53,6 +55,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   linkedSpanId,
   onLinkedSpanIdChange,
   slotPageHeaderActions,
+  hidePageHeader = false,
 }) => {
   const {
     data: trace,
@@ -116,7 +119,9 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   return (
     <AccessibleTitle title={`Trace ${title}`}>
       <Stack gap="density-2xl" padding="density-2xl" className="h-full overflow-auto">
-        <PageHeader className="p-0" slotHeading={`Trace ${title}`} slotActions={slotPageHeaderActions} />
+        {!hidePageHeader && (
+          <PageHeader className="p-0" slotHeading={`Trace ${title}`} slotActions={slotPageHeaderActions} />
+        )}
         <TraceSummaryHeader trace={trace} />
         <TraceSpanAccordions
           workspace={workspace}

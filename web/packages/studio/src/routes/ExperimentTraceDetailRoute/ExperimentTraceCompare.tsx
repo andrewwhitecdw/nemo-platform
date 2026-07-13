@@ -11,6 +11,7 @@ import {
 } from '@studio/providers/breadcrumbs/useBreadcrumbs';
 import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
 import { getExperimentGroupDetailRoute, getExperimentRoute } from '@studio/routes/utils';
+import { ExperimentDetailMetrics } from '@studio/routes/ExperimentDetailRoute/ExperimentDetailMetrics';
 import { CircleAlert } from 'lucide-react';
 import { type FC, useEffect, useState } from 'react';
 
@@ -28,10 +29,11 @@ interface ExperimentTraceCompareProps {
   slotHeaderActions?: React.ReactNode;
 }
 
-/** Column header bar shared by both trace panels. */
-const CompareColumnHeader: FC<{ label: string }> = ({ label }) => (
-  <div className="shrink-0 border-b border-base bg-surface-raised px-density-2xl py-density-md">
-    <span className="text-sm font-semibold text-content-primary">{label}</span>
+/** Card header for each compare column: experiment name as heading + metrics bar. */
+const CompareColumnHeader: FC<{ experimentName: string }> = ({ experimentName }) => (
+  <div className="shrink-0 border-b border-base bg-surface-raised px-density-2xl py-density-lg">
+    <h2 className="mb-density-md text-base font-semibold text-content-primary">{experimentName}</h2>
+    <ExperimentDetailMetrics experimentName={experimentName} />
   </div>
 );
 
@@ -69,6 +71,7 @@ const CompareTraceColumn: FC<{ workspace: string; traceId: string }> = ({ worksp
       workspace={workspace}
       traceId={traceId}
       disableBreadcrumbs
+      hidePageHeader
       linkedSpanId={linkedSpanId}
       onLinkedSpanIdChange={setLinkedSpanId}
     />
@@ -150,14 +153,14 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
         <div className="flex min-h-0 flex-1 divide-x divide-base">
           {/* Left column — primary experiment */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <CompareColumnHeader label={primaryExperimentName} />
+            <CompareColumnHeader experimentName={primaryExperimentName} />
             <div className="min-h-0 flex-1 overflow-auto">
               <CompareTraceColumn key={primaryTraceId} workspace={workspace} traceId={primaryTraceId} />
             </div>
           </div>
           {/* Right column — comparison experiment */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <CompareColumnHeader label={compareExperimentName} />
+            <CompareColumnHeader experimentName={compareExperimentName} />
             <div className="min-h-0 flex-1 overflow-auto">{renderRightColumn()}</div>
           </div>
         </div>
