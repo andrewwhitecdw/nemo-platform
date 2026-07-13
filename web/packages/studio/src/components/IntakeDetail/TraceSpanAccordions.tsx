@@ -64,6 +64,8 @@ interface TraceSpanAccordionsProps {
   linkedSpanId: string | null;
   /** Called when the selection changes (span click, accordion open, add-note, session reload). */
   onLinkedSpanIdChange: (spanId: string | null) => void;
+  /** When true, forces list view and hides the Tree/List toggle. Used in compare mode where columns don't have room for the tree layout. */
+  forceListView?: boolean;
 }
 
 export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
@@ -71,9 +73,10 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
   trace,
   linkedSpanId,
   onLinkedSpanIdChange,
+  forceListView = false,
 }) => {
   const queryClient = useQueryClient();
-  const [viewMode, setViewMode] = useState<ViewMode>('tree');
+  const [viewMode, setViewMode] = useState<ViewMode>(forceListView ? 'list' : 'tree');
   const [openSpanIds, setOpenSpanIds] = useState<string[]>([]);
   // Bumped to broadcast expand/collapse-all to the selected span's sections in
   // tree view (list view drives the span rows via `openSpanIds` instead).
@@ -294,15 +297,17 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
   return (
     <Stack gap="density-lg" className="min-w-0">
       <Flex align="center" justify="between" gap="density-lg" className="min-w-0">
-        <SegmentedControl
-          size="tiny"
-          value={viewMode}
-          onValueChange={handleViewModeChange}
-          items={[
-            { value: 'tree', children: 'Tree' },
-            { value: 'list', children: 'List' },
-          ]}
-        />
+        {!forceListView && (
+          <SegmentedControl
+            size="tiny"
+            value={viewMode}
+            onValueChange={handleViewModeChange}
+            items={[
+              { value: 'tree', children: 'Tree' },
+              { value: 'list', children: 'List' },
+            ]}
+          />
+        )}
         {spanRows.length > 0 && (
           <Flex align="center" gap="density-xs">
             <Button

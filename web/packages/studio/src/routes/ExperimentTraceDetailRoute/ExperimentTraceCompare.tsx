@@ -72,6 +72,7 @@ const CompareTraceColumn: FC<{ workspace: string; traceId: string }> = ({ worksp
       traceId={traceId}
       disableBreadcrumbs
       hidePageHeader
+      forceListView
       linkedSpanId={linkedSpanId}
       onLinkedSpanIdChange={setLinkedSpanId}
     />

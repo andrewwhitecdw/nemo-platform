@@ -42,6 +42,8 @@ interface IntakeTraceDetailViewProps {
   slotPageHeaderActions?: React.ReactNode;
   /** When true, the PageHeader (trace title) is not rendered. Use in compare columns where the column card header serves that role. */
   hidePageHeader?: boolean;
+  /** When true, forces list view in the span explorer and hides the Tree/List toggle. Pass in compare mode. */
+  forceListView?: boolean;
 }
 
 /**
@@ -56,6 +58,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   onLinkedSpanIdChange,
   slotPageHeaderActions,
   hidePageHeader = false,
+  forceListView = false,
 }) => {
   const {
     data: trace,
@@ -128,6 +131,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
           trace={trace}
           linkedSpanId={linkedSpanId}
           onLinkedSpanIdChange={onLinkedSpanIdChange}
+          forceListView={forceListView}
         />
         <IntakeAccordion
           variant="section"
