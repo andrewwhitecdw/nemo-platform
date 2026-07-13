@@ -44,6 +44,8 @@ interface IntakeTraceDetailViewProps {
   hidePageHeader?: boolean;
   /** When true, forces list view in the span explorer and hides the Tree/List toggle. Pass in compare mode. */
   forceListView?: boolean;
+  /** When true, opens the first span accordion by default once spans load. Pass in compare mode. */
+  defaultOpenFirst?: boolean;
 }
 
 /**
@@ -59,6 +61,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   slotPageHeaderActions,
   hidePageHeader = false,
   forceListView = false,
+  defaultOpenFirst = false,
 }) => {
   const {
     data: trace,
@@ -132,6 +135,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
           linkedSpanId={linkedSpanId}
           onLinkedSpanIdChange={onLinkedSpanIdChange}
           forceListView={forceListView}
+          defaultOpenFirst={defaultOpenFirst}
         />
         <IntakeAccordion
           variant="section"

@@ -26,6 +26,7 @@ const EXPERIMENT_GROUP_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${W
 const EXPERIMENT_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments/${EXPERIMENT_NAME}`;
 const EXPERIMENTS_LIST_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments`;
 const COMPARE_SESSIONS_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments/${COMPARE_EXPERIMENT_NAME}/sessions`;
+const COMPARE_EXPERIMENT_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments/${COMPARE_EXPERIMENT_NAME}`;
 
 const mockGroup = {
   id: GROUP_ID,
@@ -66,6 +67,7 @@ function registerExperimentHandlers() {
   server.use(
     http.get(EXPERIMENT_GROUP_URL, () => HttpResponse.json(mockGroup)),
     http.get(EXPERIMENT_URL, () => HttpResponse.json(mockPrimaryExperiment)),
+    http.get(COMPARE_EXPERIMENT_URL, () => HttpResponse.json(mockCompareExperiment)),
     http.get(EXPERIMENTS_LIST_URL, () =>
       HttpResponse.json({
         data: [mockPrimaryExperiment, mockCompareExperiment],
@@ -156,7 +158,7 @@ describe('ExperimentTraceDetailRoute', () => {
       expect(await screen.findByText('Test case not available')).toBeInTheDocument();
     });
 
-    it('renders the primary trace content', async () => {
+    it('renders the primary experiment column header', async () => {
       server.use(
         http.get(COMPARE_SESSIONS_URL, () =>
           HttpResponse.json({
@@ -168,7 +170,10 @@ describe('ExperimentTraceDetailRoute', () => {
 
       renderTraceDetail(COMPARE_EXPERIMENT_NAME);
 
-      expect(await screen.findByText('Trace Answer customer policy question')).toBeInTheDocument();
+      // PageHeader is hidden in compare columns; the experiment name appears as the column card heading.
+      expect(
+        await screen.findByRole('heading', { name: EXPERIMENT_NAME, level: 2 })
+      ).toBeInTheDocument();
     });
   });
 });

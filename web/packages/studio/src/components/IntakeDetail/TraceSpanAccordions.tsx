@@ -66,6 +66,8 @@ interface TraceSpanAccordionsProps {
   onLinkedSpanIdChange: (spanId: string | null) => void;
   /** When true, forces list view and hides the Tree/List toggle. Used in compare mode where columns don't have room for the tree layout. */
   forceListView?: boolean;
+  /** When true, the first span accordion is opened by default once spans load. Used in compare mode. */
+  defaultOpenFirst?: boolean;
 }
 
 export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
@@ -74,10 +76,12 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
   linkedSpanId,
   onLinkedSpanIdChange,
   forceListView = false,
+  defaultOpenFirst = false,
 }) => {
   const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useState<ViewMode>(forceListView ? 'list' : 'tree');
   const [openSpanIds, setOpenSpanIds] = useState<string[]>([]);
+  const didOpenFirstRef = useRef(false);
   // Bumped to broadcast expand/collapse-all to the selected span's sections in
   // tree view (list view drives the span rows via `openSpanIds` instead).
   const [sectionExpandToken, setSectionExpandToken] = useState(0);
@@ -98,6 +102,16 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
   const spans = spansResponse?.data;
   const spanRows = useMemo(() => buildSpanHierarchyRows(spans ?? []), [spans]);
   const spanTree = useMemo(() => buildSpanTree(spans ?? []), [spans]);
+
+  // In compare mode, open the first span accordion once spans arrive so the
+  // content is immediately visible without a manual click.
+  useEffect(() => {
+    if (!defaultOpenFirst || didOpenFirstRef.current) return;
+    const firstId = spanRows[0]?.span_id;
+    if (!firstId) return;
+    didOpenFirstRef.current = true;
+    setOpenSpanIds([firstId]);
+  }, [defaultOpenFirst, spanRows]);
   const sessionDurationMs = useMemo(
     () => trace.duration_ms ?? getSpansDurationMs(spans ?? []),
     [trace.duration_ms, spans]
