@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
 
+import { PageHeader, Stack } from '@nvidia/foundations-react-core';
+import { AccessibleTitle } from '@studio/components/AccessibleTitle';
 import { IntakeTraceDetailView } from '@studio/components/IntakeDetail/TraceDetailView';
 import { Loading } from '@studio/components/Layouts/Loading';
 import {
@@ -8,11 +10,7 @@ import {
   useBreadcrumbs,
 } from '@studio/providers/breadcrumbs/useBreadcrumbs';
 import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
-import {
-  getExperimentDetailRoute,
-  getExperimentGroupDetailRoute,
-  getExperimentRoute,
-} from '@studio/routes/utils';
+import { getExperimentGroupDetailRoute, getExperimentRoute } from '@studio/routes/utils';
 import { CircleAlert } from 'lucide-react';
 import { type FC, useEffect, useState } from 'react';
 
@@ -92,28 +90,25 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
   compareExperimentName,
   testCaseId,
   isPrimaryTraceLoading,
-  slotHeaderActions: _slotHeaderActions,
+  slotHeaderActions,
 }) => {
   const { setBreadcrumbs } = useBreadcrumbs();
 
-  const parentBreadcrumbs: BreadcrumbsItemProps[] = [
+  const breadcrumbs: BreadcrumbsItemProps[] = [
     { slotLabel: 'Experiment Groups', href: getExperimentRoute(workspace) },
     {
       slotLabel: experimentGroupName,
       href: getExperimentGroupDetailRoute(workspace, experimentGroupName),
     },
-    {
-      slotLabel: primaryExperimentName,
-      href: getExperimentDetailRoute(workspace, experimentGroupName, primaryExperimentName),
-    },
+    { slotLabel: 'Test case comparison' },
   ];
 
   // Set the breadcrumb trail once from this component; both inner views
   // have disableBreadcrumbs so they don't overwrite it.
   useEffect(() => {
-    setBreadcrumbs([...parentBreadcrumbs, { slotLabel: 'Compare' }]);
+    setBreadcrumbs(breadcrumbs);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [setBreadcrumbs, workspace, experimentGroupName, primaryExperimentName]);
+  }, [setBreadcrumbs, workspace, experimentGroupName]);
 
   const compareState = useCompareSession({
     workspace,
@@ -142,20 +137,31 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
   };
 
   return (
-    <div className="flex h-full min-h-0 divide-x divide-base">
-      {/* Left column — primary experiment */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <CompareColumnHeader label={primaryExperimentName} />
-        <div className="min-h-0 flex-1 overflow-auto">
-          <CompareTraceColumn key={primaryTraceId} workspace={workspace} traceId={primaryTraceId} />
+    <AccessibleTitle title="Test case comparison">
+      <Stack className="h-full min-h-0" gap="density-none">
+        <div className="shrink-0 border-b border-base px-density-2xl py-density-lg">
+          <PageHeader
+            className="p-0"
+            slotHeading="Test case comparison"
+            slotDescription="Compare multiple test cases from compatible experiments"
+            slotActions={slotHeaderActions}
+          />
         </div>
-      </div>
-
-      {/* Right column — comparison experiment */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <CompareColumnHeader label={compareExperimentName} />
-        <div className="min-h-0 flex-1 overflow-auto">{renderRightColumn()}</div>
-      </div>
-    </div>
+        <div className="flex min-h-0 flex-1 divide-x divide-base">
+          {/* Left column — primary experiment */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <CompareColumnHeader label={primaryExperimentName} />
+            <div className="min-h-0 flex-1 overflow-auto">
+              <CompareTraceColumn key={primaryTraceId} workspace={workspace} traceId={primaryTraceId} />
+            </div>
+          </div>
+          {/* Right column — comparison experiment */}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <CompareColumnHeader label={compareExperimentName} />
+            <div className="min-h-0 flex-1 overflow-auto">{renderRightColumn()}</div>
+          </div>
+        </div>
+      </Stack>
+    </AccessibleTitle>
   );
 };
