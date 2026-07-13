@@ -99,7 +99,7 @@ export const ExperimentTraceDetailRoute: FC = () => {
   };
 
   const compareSelector = (
-    <div className="flex items-center gap-density-md px-density-2xl pb-density-md">
+    <div className="flex items-center gap-density-md">
       <CompareExperimentSelect
         experiments={comparableExperiments}
         currentExperimentName={experimentName}
@@ -117,27 +117,26 @@ export const ExperimentTraceDetailRoute: FC = () => {
 
   if (compareWith) {
     return (
-      <div className="flex h-full flex-col">
-        {compareSelector}
-        <ExperimentTraceCompare
-          workspace={workspace}
-          experimentGroupName={experimentGroupName}
-          primaryExperimentName={experimentName}
-          primaryTraceId={traceId}
-          compareExperimentName={compareWith}
-          testCaseId={testCaseId}
-          isPrimaryTraceLoading={isPrimaryTraceLoading}
-        />
-      </div>
+      <ExperimentTraceCompare
+        workspace={workspace}
+        experimentGroupName={experimentGroupName}
+        primaryExperimentName={experimentName}
+        primaryTraceId={traceId}
+        compareExperimentName={compareWith}
+        testCaseId={testCaseId}
+        isPrimaryTraceLoading={isPrimaryTraceLoading}
+        slotHeaderActions={compareSelector}
+      />
     );
   }
 
   return (
-    <div className="flex h-full flex-col">
-      {compareSelector}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <IntakeTraceDetailContent traceId={traceId} parentBreadcrumbs={parentBreadcrumbs} />
-      </div>
+    <div className="h-full overflow-auto">
+      <IntakeTraceDetailContent
+        traceId={traceId}
+        parentBreadcrumbs={parentBreadcrumbs}
+        slotPageHeaderActions={compareSelector}
+      />
     </div>
   );
 };

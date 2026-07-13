@@ -28,6 +28,8 @@ export interface IntakeTraceDetailContentProps {
   traceId: string;
   /** Leading breadcrumb items. Defaults to the Intake root when omitted. */
   parentBreadcrumbs?: BreadcrumbsItemProps[];
+  /** Forwarded to IntakeTraceDetailView's PageHeader slotActions. */
+  slotPageHeaderActions?: React.ReactNode;
 }
 
 /**
@@ -37,6 +39,7 @@ export interface IntakeTraceDetailContentProps {
 export const IntakeTraceDetailContent: FC<IntakeTraceDetailContentProps> = ({
   traceId,
   parentBreadcrumbs,
+  slotPageHeaderActions,
 }) => {
   const workspace = useWorkspaceFromPath();
   // Single-view URL binding: the linked span deep-links via ?spanId=. Compare
@@ -65,6 +68,7 @@ export const IntakeTraceDetailContent: FC<IntakeTraceDetailContentProps> = ({
       parentBreadcrumbs={parentBreadcrumbs}
       linkedSpanId={linkedSpanId}
       onLinkedSpanIdChange={handleLinkedSpanIdChange}
+      slotPageHeaderActions={slotPageHeaderActions}
     />
   );
 };

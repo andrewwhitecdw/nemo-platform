@@ -38,6 +38,8 @@ interface IntakeTraceDetailViewProps {
   linkedSpanId: string | null;
   /** Called when the span selection changes. */
   onLinkedSpanIdChange: (spanId: string | null) => void;
+  /** Rendered in the PageHeader's slotActions (e.g. a "Compare to…" selector). */
+  slotPageHeaderActions?: React.ReactNode;
 }
 
 /**
@@ -50,6 +52,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   disableBreadcrumbs = false,
   linkedSpanId,
   onLinkedSpanIdChange,
+  slotPageHeaderActions,
 }) => {
   const {
     data: trace,
@@ -113,7 +116,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   return (
     <AccessibleTitle title={`Trace ${title}`}>
       <Stack gap="density-2xl" padding="density-2xl" className="h-full overflow-auto">
-        <PageHeader className="p-0" slotHeading={`Trace ${title}`} />
+        <PageHeader className="p-0" slotHeading={`Trace ${title}`} slotActions={slotPageHeaderActions} />
         <TraceSummaryHeader trace={trace} />
         <TraceSpanAccordions
           workspace={workspace}

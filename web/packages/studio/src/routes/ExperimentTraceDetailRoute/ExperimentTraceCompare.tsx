@@ -26,6 +26,8 @@ interface ExperimentTraceCompareProps {
   testCaseId: string | null | undefined;
   /** True while the primary trace fetch (the source of `testCaseId`) is still in flight. */
   isPrimaryTraceLoading: boolean;
+  /** Rendered in the compare page's PageHeader slotActions (the "Comparing to…" selector). */
+  slotHeaderActions?: React.ReactNode;
 }
 
 /** Column header bar shared by both trace panels. */
@@ -90,6 +92,7 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
   compareExperimentName,
   testCaseId,
   isPrimaryTraceLoading,
+  slotHeaderActions: _slotHeaderActions,
 }) => {
   const { setBreadcrumbs } = useBreadcrumbs();
 
