@@ -9,9 +9,9 @@ import {
   type BreadcrumbsItemProps,
   useBreadcrumbs,
 } from '@studio/providers/breadcrumbs/useBreadcrumbs';
+import { ExperimentDetailMetrics } from '@studio/routes/ExperimentDetailRoute/ExperimentDetailMetrics';
 import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
 import { getExperimentGroupDetailRoute, getExperimentRoute } from '@studio/routes/utils';
-import { ExperimentDetailMetrics } from '@studio/routes/ExperimentDetailRoute/ExperimentDetailMetrics';
 import { CircleAlert, X } from 'lucide-react';
 import { type FC, useEffect, useState } from 'react';
 
