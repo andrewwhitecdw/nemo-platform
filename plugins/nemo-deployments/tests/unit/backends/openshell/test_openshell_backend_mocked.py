@@ -14,11 +14,11 @@ from nemo_deployments_plugin.backends.labels import (
     DEPLOYMENT_WORKSPACE_LABEL,
     MANAGED_BY_KEY,
 )
-from nemo_deployments_plugin.backends.openshell._proto import openshell_pb2 as pb
 from nemo_deployments_plugin.backends.openshell.backend import OpenShellDeploymentBackend, _sandbox_name
 from nemo_deployments_plugin.backends.registry import BACKEND_CLASSES
 from nemo_deployments_plugin.constants import MANAGED_BY_LABEL
 from nemo_deployments_plugin.entities import Container, ContainerPort, DeploymentConfig
+from openshell._proto import openshell_pb2 as pb
 
 
 class FakeRpcError(grpc.RpcError):

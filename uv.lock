@@ -4136,6 +4136,7 @@ k8s = [
 ]
 openshell = [
     { name = "grpcio", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "openshell", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
     { name = "protobuf", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
 ]
 
@@ -4158,6 +4159,7 @@ requires-dist = [
     { name = "kubernetes", marker = "extra == 'k8s'", specifier = ">=30.1.0" },
     { name = "nemo-platform", editable = "packages/nemo_platform" },
     { name = "nemo-platform-plugin", editable = "packages/nemo_platform_plugin" },
+    { name = "openshell", marker = "extra == 'openshell'", specifier = "==0.0.83" },
     { name = "protobuf", marker = "extra == 'openshell'", specifier = ">=6.31.1" },
     { name = "pydantic", specifier = ">=2.10.6" },
     { name = "pyyaml", specifier = ">=6.0" },
@@ -8015,6 +8017,22 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/15/6b/9ed67f9ce8c92436b297207abde730800b00bdec7e114f71b8dfe91cd26b/openinference_semantic_conventions-0.1.29.tar.gz", hash = "sha256:bbeb6472777a45a574169894bb9c4d80c6832a8befd32ab238cb875438ce1044", size = 12959, upload-time = "2026-04-22T00:39:27.916Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/be/7b/45ad1b95315b5563baa7338c8e8088bb1af66905c46e1bd1fe6ecbe30ea8/openinference_semantic_conventions-0.1.29-py3-none-any.whl", hash = "sha256:f45e0b1cf79fe407af4722bcf391a01565f0878c95be3ebcc9382245d0367cc5", size = 10582, upload-time = "2026-04-22T00:39:27.066Z" },
+]
+
+[[package]]
+name = "openshell"
+version = "0.0.83"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cloudpickle", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "grpcio", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "httpx", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+    { name = "protobuf", marker = "(platform_machine == 'arm64' and sys_platform == 'darwin') or (platform_machine == 'aarch64' and sys_platform == 'linux') or (platform_machine == 'x86_64' and sys_platform == 'linux')" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/9b/e9/cb38353e4eef853878a257eb99dc3e2cbdb60170773258f846fccdb3496d/openshell-0.0.83-py3-none-macosx_13_0_arm64.whl", hash = "sha256:05f63623dfa5733774758ddf7bafa22f9759ee324a466d7bb8ec18aa1d2212b1", size = 15926098, upload-time = "2026-07-14T16:50:09.967Z" },
+    { url = "https://files.pythonhosted.org/packages/3f/8c/f9417c65d689b59e4a96900c6f7eb8c3a5f8081bb54573ab628c6302db48/openshell-0.0.83-py3-none-manylinux_2_39_aarch64.whl", hash = "sha256:7e5057118c2bee68a7d14b59f4752833b0f115ef9d6d8d9130a5c6e2be104753", size = 19415313, upload-time = "2026-07-14T16:50:31.13Z" },
+    { url = "https://files.pythonhosted.org/packages/0e/e2/41cda68d4b51d52cb6b7e8f8a6b0037d49e39e6c045c924c49b86a7a3af3/openshell-0.0.83-py3-none-manylinux_2_39_x86_64.whl", hash = "sha256:f331b1ddf82656bed91281b9a9775776056d437364820a787bc5ae06af2aadf0", size = 20264913, upload-time = "2026-07-14T16:50:55.667Z" },
 ]
 
 [[package]]

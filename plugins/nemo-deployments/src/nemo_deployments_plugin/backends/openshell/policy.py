@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import yaml
-from nemo_deployments_plugin.backends.openshell._proto import sandbox_pb2 as sb
+from openshell._proto import sandbox_pb2 as sb
 
 # Default filesystem/process shape for a NAT-agent OpenShell image, verified against
 # a live gateway (AIRCORE-889): /opt holds the uv-managed interpreter the venv nat

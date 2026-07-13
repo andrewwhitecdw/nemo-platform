@@ -8,7 +8,8 @@ image, launch the serve command as a detached process (the supervisor is PID 1, 
 the workload is started via ``ExecSandbox`` rather than the image entrypoint), and
 publish each container port with ``ExposeService`` to obtain a gateway-routable URL.
 
-Lifecycle wiring against the OpenShell gRPC surface (AIRCORE-887). Each sandbox gets
+Lifecycle wiring against the OpenShell gRPC surface (AIRCORE-887); the proto stubs and
+gRPC client come from the ``openshell`` SDK (``openshell._proto``). Each sandbox gets
 a ``SandboxPolicy`` (AIRCORE-891): either a hand-written YAML (``default_policy_path``)
 or a generated default-deny policy built from the platform egress + the sandbox
 filesystem defaults, with the platform egress rule always injected as mandatory so
@@ -37,8 +38,6 @@ from nemo_deployments_plugin.backends.labels import (
     deployment_identity_labels,
     managed_by_label_selector,
 )
-from nemo_deployments_plugin.backends.openshell._proto import openshell_pb2 as pb
-from nemo_deployments_plugin.backends.openshell._proto import openshell_pb2_grpc as pb_grpc
 from nemo_deployments_plugin.backends.openshell.config import OpenShellExecutorConfig
 from nemo_deployments_plugin.backends.openshell.policy import (
     DEFAULT_EGRESS_BINARIES,
@@ -54,6 +53,8 @@ from nemo_deployments_plugin.entities import Container, DeploymentConfig
 from nemo_deployments_plugin.types import DeploymentStatus, Endpoint
 from nemo_platform.resources.entities import AsyncEntitiesResource
 from nemo_platform_plugin.entity_client import NemoEntitiesClient, NemoEntityNotFoundError
+from openshell._proto import openshell_pb2 as pb
+from openshell._proto import openshell_pb2_grpc as pb_grpc
 
 logger = logging.getLogger(__name__)
 

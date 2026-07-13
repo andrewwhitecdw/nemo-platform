@@ -612,7 +612,4 @@ exclude = [
 
   "tools/nemo-platform-sdk-tools/src/nemo_platform_sdk_tools/sdk",
   "tools/nemo-platform-sdk-tools/tests/sdk",
-
-  # vendored OpenShell gRPC stubs generated from the openshell protos (AIRCORE-887)
-  "plugins/nemo-deployments/src/nemo_deployments_plugin/backends/openshell/_proto/",
 ]
