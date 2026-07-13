@@ -126,6 +126,7 @@ export const ExperimentTraceDetailRoute: FC = () => {
         testCaseId={testCaseId}
         isPrimaryTraceLoading={isPrimaryTraceLoading}
         slotHeaderActions={compareSelector}
+        onClose={handleClearCompare}
       />
     );
   }

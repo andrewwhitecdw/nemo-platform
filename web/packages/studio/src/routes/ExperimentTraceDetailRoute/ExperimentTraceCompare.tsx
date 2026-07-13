@@ -12,7 +12,7 @@ import {
 import { useCompareSession } from '@studio/routes/ExperimentTraceDetailRoute/useCompareSession';
 import { getExperimentGroupDetailRoute, getExperimentRoute } from '@studio/routes/utils';
 import { ExperimentDetailMetrics } from '@studio/routes/ExperimentDetailRoute/ExperimentDetailMetrics';
-import { CircleAlert } from 'lucide-react';
+import { CircleAlert, X } from 'lucide-react';
 import { type FC, useEffect, useState } from 'react';
 
 interface ExperimentTraceCompareProps {
@@ -27,12 +27,26 @@ interface ExperimentTraceCompareProps {
   isPrimaryTraceLoading: boolean;
   /** Rendered in the compare page's PageHeader slotActions (the "Comparing to…" selector). */
   slotHeaderActions?: React.ReactNode;
+  /** Called when the user closes the comparison (either column's ✕ button). */
+  onClose: () => void;
 }
 
-/** Card header for each compare column: experiment name as heading + metrics bar. */
-const CompareColumnHeader: FC<{ experimentName: string }> = ({ experimentName }) => (
+/** Card header for each compare column: experiment name as heading, metrics bar, and close button. */
+const CompareColumnHeader: FC<{ experimentName: string; onClose: () => void }> = ({
+  experimentName,
+  onClose,
+}) => (
   <div className="shrink-0 border-b border-base bg-surface-raised px-density-2xl py-density-lg">
-    <h2 className="mb-density-md text-base font-semibold text-content-primary">{experimentName}</h2>
+    <div className="mb-density-md flex items-center justify-between">
+      <h2 className="text-base font-semibold text-content-primary">{experimentName}</h2>
+      <button
+        aria-label="Close comparison"
+        className="text-content-secondary hover:text-content-primary"
+        onClick={onClose}
+      >
+        <X size={16} aria-hidden />
+      </button>
+    </div>
     <ExperimentDetailMetrics experimentName={experimentName} />
   </div>
 );
@@ -95,6 +109,7 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
   testCaseId,
   isPrimaryTraceLoading,
   slotHeaderActions,
+  onClose,
 }) => {
   const { setBreadcrumbs } = useBreadcrumbs();
 
@@ -154,14 +169,14 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
         <div className="flex min-h-0 flex-1 divide-x divide-base">
           {/* Left column — primary experiment */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <CompareColumnHeader experimentName={primaryExperimentName} />
+            <CompareColumnHeader experimentName={primaryExperimentName} onClose={onClose} />
             <div className="min-h-0 flex-1 overflow-auto">
               <CompareTraceColumn key={primaryTraceId} workspace={workspace} traceId={primaryTraceId} />
             </div>
           </div>
           {/* Right column — comparison experiment */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <CompareColumnHeader experimentName={compareExperimentName} />
+            <CompareColumnHeader experimentName={compareExperimentName} onClose={onClose} />
             <div className="min-h-0 flex-1 overflow-auto">{renderRightColumn()}</div>
           </div>
         </div>
