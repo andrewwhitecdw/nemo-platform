@@ -157,7 +157,7 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
 
   return (
     <AccessibleTitle title="Test case comparison">
-      <Stack className="h-full min-h-0" gap="density-none">
+      <Stack className="h-full min-h-0" gap="0">
         <div className="shrink-0 border-b border-base px-density-2xl py-density-lg">
           <PageHeader
             className="p-0"
@@ -171,7 +171,11 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
           <div className="flex min-w-0 flex-1 flex-col">
             <CompareColumnHeader experimentName={primaryExperimentName} onClose={onClose} />
             <div className="min-h-0 flex-1 overflow-auto">
-              <CompareTraceColumn key={primaryTraceId} workspace={workspace} traceId={primaryTraceId} />
+              <CompareTraceColumn
+                key={primaryTraceId}
+                workspace={workspace}
+                traceId={primaryTraceId}
+              />
             </div>
           </div>
           {/* Right column — comparison experiment */}

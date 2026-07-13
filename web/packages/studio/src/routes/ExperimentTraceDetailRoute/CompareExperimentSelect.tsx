@@ -40,13 +40,12 @@ export const CompareExperimentSelect: FC<CompareExperimentSelectProps> = ({
   const isEmpty = !isLoading && options.length === 0;
 
   return (
-    <SelectRoot value={value ?? ''} onValueChange={onChange}>
+    <SelectRoot value={value ?? ''} onValueChange={onChange} disabled={isEmpty}>
       <SelectTrigger
         className="min-w-[200px] border-1 nv-input"
         placeholder={isLoading ? 'Loading…' : isEmpty ? 'No comparable experiments' : 'Compare to…'}
         slotEnd={isLoading ? <Spinner size="small" aria-label="Loading experiments" /> : undefined}
         aria-label="Select experiment to compare"
-        disabled={isEmpty}
       />
       <SelectContent className="w-(--radix-popper-anchor-width)">
         <SelectListbox>

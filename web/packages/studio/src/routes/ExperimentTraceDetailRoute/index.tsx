@@ -18,7 +18,6 @@ import {
   getExperimentDetailRoute,
   getExperimentGroupDetailRoute,
   getExperimentRoute,
-  getExperimentTraceCompareRoute,
   getExperimentTraceDetailRoute,
 } from '@studio/routes/utils';
 import { useRequiredPathParams } from '@studio/util/hooks/useRequiredPathParams';

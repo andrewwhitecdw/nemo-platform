@@ -126,7 +126,11 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
     <AccessibleTitle title={`Trace ${title}`}>
       <Stack gap="density-2xl" padding="density-2xl" className="h-full overflow-auto">
         {!hidePageHeader && (
-          <PageHeader className="p-0" slotHeading={`Trace ${title}`} slotActions={slotPageHeaderActions} />
+          <PageHeader
+            className="p-0"
+            slotHeading={`Trace ${title}`}
+            slotActions={slotPageHeaderActions}
+          />
         )}
         <TraceSummaryHeader trace={trace} />
         <TraceSpanAccordions
