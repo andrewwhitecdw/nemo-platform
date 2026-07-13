@@ -37,28 +37,24 @@ export const CompareExperimentSelect: FC<CompareExperimentSelectProps> = ({
   isLoading = false,
 }) => {
   const options = experiments.filter((e) => e.name !== currentExperimentName);
+  const isEmpty = !isLoading && options.length === 0;
 
   return (
     <SelectRoot value={value ?? ''} onValueChange={onChange}>
       <SelectTrigger
         className="min-w-[200px] border-1 nv-input"
-        placeholder={isLoading ? 'Loading…' : 'Compare to…'}
+        placeholder={isLoading ? 'Loading…' : isEmpty ? 'No comparable experiments' : 'Compare to…'}
         slotEnd={isLoading ? <Spinner size="small" aria-label="Loading experiments" /> : undefined}
         aria-label="Select experiment to compare"
+        disabled={isEmpty}
       />
       <SelectContent className="w-(--radix-popper-anchor-width)">
         <SelectListbox>
-          {options.length === 0 ? (
-            <SelectItem value="__empty__" disabled>
-              No other experiments in this group
+          {options.map((exp) => (
+            <SelectItem key={exp.name} value={exp.name}>
+              {exp.name}
             </SelectItem>
-          ) : (
-            options.map((exp) => (
-              <SelectItem key={exp.name} value={exp.name}>
-                {exp.name}
-              </SelectItem>
-            ))
-          )}
+          ))}
         </SelectListbox>
       </SelectContent>
     </SelectRoot>

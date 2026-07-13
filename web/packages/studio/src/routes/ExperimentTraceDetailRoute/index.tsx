@@ -28,7 +28,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 export const ExperimentTraceDetailRoute: FC = () => {
   const workspace = useWorkspaceFromPath();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const compareWith = searchParams.get(QUERY_PARAMETERS.compareWith);
 
   const { traceId, experimentGroupName, experimentName } = useRequiredPathParams([
@@ -81,14 +81,13 @@ export const ExperimentTraceDetailRoute: FC = () => {
   );
 
   const handleCompareChange = (selectedExperimentName: string) => {
-    navigate(
-      getExperimentTraceCompareRoute(
-        workspace,
-        experimentGroupName,
-        experimentName,
-        traceId,
-        selectedExperimentName
-      )
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.set(QUERY_PARAMETERS.compareWith, selectedExperimentName);
+        return next;
+      },
+      { replace: false }
     );
   };
 
