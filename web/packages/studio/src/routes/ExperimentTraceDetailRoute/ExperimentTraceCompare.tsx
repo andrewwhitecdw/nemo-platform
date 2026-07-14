@@ -3,6 +3,7 @@
 
 import { useListExperimentSessions } from '@nemo/sdk/generated/platform/api';
 import type { ExperimentSessionResponse } from '@nemo/sdk/generated/platform/schema';
+import { KVPair } from '@nemo/common/src/components/KVPair';
 import { Button, Divider, Flex, PageHeader, Stack, Text } from '@nvidia/foundations-react-core';
 import { AccessibleTitle } from '@studio/components/AccessibleTitle';
 import { IntakeTraceDetailView } from '@studio/components/IntakeDetail/TraceDetailView';
@@ -91,56 +92,48 @@ const makeColumnSlot =
             >
               <ChevronsUpDown size={14} aria-hidden />
             </Button>
-            <button
+            <Button
+              kind="tertiary"
+              type="button"
               aria-label="Close comparison"
-              className="text-content-secondary hover:text-content-primary"
+              title="Close comparison"
               onClick={onClose}
             >
               <X size={16} aria-hidden />
-            </button>
+            </Button>
           </Flex>
         </Flex>
 
         {/* Metrics card */}
-        <div className="rounded-sm border border-base p-density-lg">
+        <div className="rounded-sm border border-base bg-surface-raised p-density-lg">
           <Flex align="stretch" justify="between" gap="density-2xl">
-            <Stack gap="density-xs" className="shrink-0">
-              <Text kind="label/sm" className="text-content-secondary">
-                Correctness
-              </Text>
-              <Text kind="title/sm">
-                {correctness != null ? `${Math.round(correctness * 100)}%` : '—'}
-              </Text>
-            </Stack>
+            <KVPair
+              label="Correctness"
+              value={correctness != null ? `${Math.round(correctness * 100)}%` : undefined}
+              orientation="vertical"
+              attributes={{ value: { kind: 'title/sm' } }}
+            />
             <Flex align="stretch" gap="density-lg">
               <Divider orientation="vertical" className="grow-0 self-stretch" />
-              <Stack gap="density-xs">
-                <Text kind="label/sm" className="text-content-secondary">
-                  Latency
-                </Text>
-                <Text kind="body/regular/sm">{fmtMs(session?.latency_ms)}</Text>
-              </Stack>
+              <KVPair label="Latency" value={fmtMs(session?.latency_ms)} orientation="vertical" />
               <Divider orientation="vertical" className="grow-0 self-stretch" />
-              <Stack gap="density-xs">
-                <Text kind="label/sm" className="text-content-secondary">
-                  Tkns In
-                </Text>
-                <Text kind="body/regular/sm">{fmtNum(session?.input_tokens)}</Text>
-              </Stack>
+              <KVPair
+                label="Tkns In"
+                value={fmtNum(session?.input_tokens)}
+                orientation="vertical"
+              />
               <Divider orientation="vertical" className="grow-0 self-stretch" />
-              <Stack gap="density-xs">
-                <Text kind="label/sm" className="text-content-secondary">
-                  Tkns Out
-                </Text>
-                <Text kind="body/regular/sm">{fmtNum(session?.output_tokens)}</Text>
-              </Stack>
+              <KVPair
+                label="Tkns Out"
+                value={fmtNum(session?.output_tokens)}
+                orientation="vertical"
+              />
               <Divider orientation="vertical" className="grow-0 self-stretch" />
-              <Stack gap="density-xs">
-                <Text kind="label/sm" className="text-content-secondary">
-                  Cached Tkns
-                </Text>
-                <Text kind="body/regular/sm">{fmtNum(session?.cached_tokens)}</Text>
-              </Stack>
+              <KVPair
+                label="Cached Tkns"
+                value={fmtNum(session?.cached_tokens)}
+                orientation="vertical"
+              />
             </Flex>
           </Flex>
         </div>
