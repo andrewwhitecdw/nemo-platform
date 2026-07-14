@@ -41,6 +41,12 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+/** Render prop passed to TraceSpanAccordions for injecting a custom header above the span list. */
+export type SlotHeaderRenderProp = (props: {
+  expandAll: () => void;
+  collapseAll: () => void;
+}) => React.ReactNode;
+
 const TRACE_SPANS_PAGE_SIZE = 1000;
 
 /** Params for the trace's span-list query; shared with the reload invalidation so the keys always match. */
@@ -68,6 +74,8 @@ interface TraceSpanAccordionsProps {
   forceListView?: boolean;
   /** When true, the first span accordion is opened by default once spans load. Used in compare mode. */
   defaultOpenFirst?: boolean;
+  /** Render prop called with expandAll/collapseAll; rendered above the span list. When provided, the built-in toolbar is suppressed. */
+  slotHeader?: SlotHeaderRenderProp;
 }
 
 export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
@@ -77,6 +85,7 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
   onLinkedSpanIdChange,
   forceListView = false,
   defaultOpenFirst = false,
+  slotHeader,
 }) => {
   const queryClient = useQueryClient();
   const [viewMode, setViewMode] = useState<ViewMode>(forceListView ? 'list' : 'tree');
@@ -310,44 +319,47 @@ export const TraceSpanAccordions: FC<TraceSpanAccordionsProps> = ({
 
   return (
     <Stack gap="density-lg" className="min-w-0">
-      <Flex align="center" justify="between" gap="density-lg" className="min-w-0">
-        {!forceListView && (
-          <SegmentedControl
-            size="tiny"
-            value={viewMode}
-            onValueChange={handleViewModeChange}
-            items={[
-              { value: 'tree', children: 'Tree' },
-              { value: 'list', children: 'List' },
-            ]}
-          />
-        )}
-        {spanRows.length > 0 && (
-          <Flex align="center" gap="density-xs">
-            <Button
-              kind="tertiary"
+      {slotHeader ? (
+        slotHeader({ expandAll, collapseAll })
+      ) : (
+        <Flex align="center" justify="between" gap="density-lg" className="min-w-0">
+          {!forceListView && (
+            <SegmentedControl
               size="tiny"
-              type="button"
-              aria-label="Collapse all"
-              title="Collapse all"
-              onClick={collapseAll}
-            >
-              <ChevronsDownUp size={14} aria-hidden />
-            </Button>
-            <Button
-              kind="tertiary"
-              size="tiny"
-              type="button"
-              aria-label="Expand all"
-              title="Expand all"
-              onClick={expandAll}
-            >
-              <ChevronsUpDown size={14} aria-hidden />
-            </Button>
-          </Flex>
-        )}
-      </Flex>
-
+              value={viewMode}
+              onValueChange={handleViewModeChange}
+              items={[
+                { value: 'tree', children: 'Tree' },
+                { value: 'list', children: 'List' },
+              ]}
+            />
+          )}
+          {spanRows.length > 0 && (
+            <Flex align="center" gap="density-xs">
+              <Button
+                kind="tertiary"
+                size="tiny"
+                type="button"
+                aria-label="Collapse all"
+                title="Collapse all"
+                onClick={collapseAll}
+              >
+                <ChevronsDownUp size={14} aria-hidden />
+              </Button>
+              <Button
+                kind="tertiary"
+                size="tiny"
+                type="button"
+                aria-label="Expand all"
+                title="Expand all"
+                onClick={expandAll}
+              >
+                <ChevronsUpDown size={14} aria-hidden />
+              </Button>
+            </Flex>
+          )}
+        </Flex>
+      )}
       {showSpanLimitMessage && (
         <Text kind="body/regular/sm" className="text-secondary">
           Showing first {TRACE_SPANS_PAGE_SIZE.toLocaleString()} of{' '}

@@ -7,6 +7,7 @@ import { PageHeader, Stack, StatusMessage, Text } from '@nvidia/foundations-reac
 import { AccessibleTitle } from '@studio/components/AccessibleTitle';
 import { KeyValueRows } from '@studio/components/IntakeDetail/IntakeComponents/KeyValueRows';
 import { RawJsonDebug } from '@studio/components/IntakeDetail/IntakeComponents/RawJsonDebug';
+import { type SlotHeaderRenderProp } from '@studio/components/IntakeDetail/TraceSpanAccordions';
 import {
   buildExperimentContextEntries,
   buildTraceSummaryEntries,
@@ -46,8 +47,8 @@ interface IntakeTraceDetailViewProps {
   forceListView?: boolean;
   /** When true, opens the first span accordion by default once spans load. Pass in compare mode. */
   defaultOpenFirst?: boolean;
-  /** Replaces the default TraceSummaryHeader when provided. Use in compare columns to inject custom metrics. */
-  slotSummary?: React.ReactNode;
+  /** Render prop receiving expandAll/collapseAll; replaces TraceSummaryHeader and is passed to TraceSpanAccordions as slotHeader. */
+  slotSpanHeader?: SlotHeaderRenderProp;
 }
 
 /**
@@ -64,7 +65,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   hidePageHeader = false,
   forceListView = false,
   defaultOpenFirst = false,
-  slotSummary,
+  slotSpanHeader,
 }) => {
   const {
     data: trace,
@@ -135,7 +136,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
             slotActions={slotPageHeaderActions}
           />
         )}
-        {slotSummary ?? <TraceSummaryHeader trace={trace} />}
+        {!slotSpanHeader && <TraceSummaryHeader trace={trace} />}
         <TraceSpanAccordions
           workspace={workspace}
           trace={trace}
@@ -143,6 +144,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
           onLinkedSpanIdChange={onLinkedSpanIdChange}
           forceListView={forceListView}
           defaultOpenFirst={defaultOpenFirst}
+          slotHeader={slotSpanHeader}
         />
         <IntakeAccordion
           variant="section"

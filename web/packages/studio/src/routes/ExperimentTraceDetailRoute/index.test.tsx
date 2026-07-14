@@ -141,13 +141,12 @@ describe('ExperimentTraceDetailRoute', () => {
 
       renderTraceDetail(COMPARE_EXPERIMENT_NAME);
 
-      // Column headers are <span> elements inside CompareColumnHeader
+      // Both names are rendered by the slotHeader render prop inside TraceSpanAccordions,
+      // which only fires after the trace loads — wait for both together.
       await waitFor(() => {
-        const headers = screen.getAllByText(COMPARE_EXPERIMENT_NAME);
-        // At least one match must be the column header (a span), not just the select trigger value
-        expect(headers.length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText(EXPERIMENT_NAME).length).toBeGreaterThanOrEqual(1);
+        expect(screen.getAllByText(COMPARE_EXPERIMENT_NAME).length).toBeGreaterThanOrEqual(1);
       });
-      expect(screen.getAllByText(EXPERIMENT_NAME).length).toBeGreaterThanOrEqual(1);
     });
 
     it('shows "test case not available" when the compare experiment has no matching session', async () => {
