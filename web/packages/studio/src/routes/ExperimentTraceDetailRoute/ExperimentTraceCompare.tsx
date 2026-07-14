@@ -21,35 +21,12 @@ interface ExperimentTraceCompareProps {
   primaryExperimentName: string;
   primaryTraceId: string;
   compareExperimentName: string;
-  /** test_case_id from the primary trace, used to look up the matching session in the compare experiment. */
   testCaseId: string | null | undefined;
-  /** True while the primary trace fetch (the source of `testCaseId`) is still in flight. */
   isPrimaryTraceLoading: boolean;
-  /** Rendered in the compare page's PageHeader slotActions (the "Comparing to…" selector). */
   slotHeaderActions?: React.ReactNode;
-  /** Called when the user closes the comparison (either column's ✕ button). */
   onClose: () => void;
 }
 
-/** Card header for each compare column: experiment name as heading, metrics bar, and close button. */
-const CompareColumnHeader: FC<{ experimentName: string; onClose: () => void }> = ({
-  experimentName,
-  onClose,
-}) => (
-  <div className="shrink-0 border-b border-base bg-surface-raised px-density-2xl py-density-lg">
-    <div className="mb-density-md flex items-center justify-between">
-      <h2 className="text-base font-semibold text-content-primary">{experimentName}</h2>
-      <button
-        aria-label="Close comparison"
-        className="text-content-secondary hover:text-content-primary"
-        onClick={onClose}
-      >
-        <X size={16} aria-hidden />
-      </button>
-    </div>
-    <ExperimentDetailMetrics experimentName={experimentName} />
-  </div>
-);
 
 /** Shown in the right column when the compare experiment has no matching session. */
 const CompareNotFound: FC<{ testCaseId: string }> = ({ testCaseId }) => (
@@ -169,18 +146,38 @@ export const ExperimentTraceCompare: FC<ExperimentTraceCompareProps> = ({
         <div className="flex min-h-0 flex-1 divide-x divide-base">
           {/* Left column — primary experiment */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <CompareColumnHeader experimentName={primaryExperimentName} onClose={onClose} />
+            <div className="flex shrink-0 items-center justify-between border-b border-base px-density-2xl py-density-md">
+              <h2 className="text-base font-semibold text-content-primary">{primaryExperimentName}</h2>
+              <button
+                aria-label="Close comparison"
+                className="text-content-secondary hover:text-content-primary"
+                onClick={onClose}
+              >
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+            <div className="shrink-0 border-b border-base px-density-2xl py-density-lg">
+              <ExperimentDetailMetrics experimentName={primaryExperimentName} />
+            </div>
             <div className="min-h-0 flex-1 overflow-auto">
-              <CompareTraceColumn
-                key={primaryTraceId}
-                workspace={workspace}
-                traceId={primaryTraceId}
-              />
+              <CompareTraceColumn key={primaryTraceId} workspace={workspace} traceId={primaryTraceId} />
             </div>
           </div>
           {/* Right column — comparison experiment */}
           <div className="flex min-w-0 flex-1 flex-col">
-            <CompareColumnHeader experimentName={compareExperimentName} onClose={onClose} />
+            <div className="flex shrink-0 items-center justify-between border-b border-base px-density-2xl py-density-md">
+              <h2 className="text-base font-semibold text-content-primary">{compareExperimentName}</h2>
+              <button
+                aria-label="Close comparison"
+                className="text-content-secondary hover:text-content-primary"
+                onClick={onClose}
+              >
+                <X size={16} aria-hidden />
+              </button>
+            </div>
+            <div className="shrink-0 border-b border-base px-density-2xl py-density-lg">
+              <ExperimentDetailMetrics experimentName={compareExperimentName} />
+            </div>
             <div className="min-h-0 flex-1 overflow-auto">{renderRightColumn()}</div>
           </div>
         </div>
