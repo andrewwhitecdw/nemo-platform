@@ -27,6 +27,7 @@ const EXPERIMENT_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPA
 const EXPERIMENTS_LIST_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments`;
 const COMPARE_SESSIONS_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments/${COMPARE_EXPERIMENT_NAME}/sessions`;
 const COMPARE_EXPERIMENT_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments/${COMPARE_EXPERIMENT_NAME}`;
+const PRIMARY_SESSIONS_URL = `${PLATFORM_BASE_URL}/apis/intake/v2/workspaces/${WORKSPACE}/experiments/${EXPERIMENT_NAME}/sessions`;
 
 const mockGroup = {
   id: GROUP_ID,
@@ -73,6 +74,9 @@ function registerExperimentHandlers() {
         data: [mockPrimaryExperiment, mockCompareExperiment],
         pagination: { page: 1, total_results: 2 },
       })
+    ),
+    http.get(PRIMARY_SESSIONS_URL, () =>
+      HttpResponse.json({ data: [], pagination: { page: 1, total_results: 0 } })
     )
   );
 }
@@ -170,10 +174,8 @@ describe('ExperimentTraceDetailRoute', () => {
 
       renderTraceDetail(COMPARE_EXPERIMENT_NAME);
 
-      // PageHeader is hidden in compare columns; the experiment name appears as the column card heading.
-      expect(
-        await screen.findByRole('heading', { name: EXPERIMENT_NAME, level: 2 })
-      ).toBeInTheDocument();
+      // Text kind="title/sm" is not a semantic heading — assert by text content.
+      expect(await screen.findByText(EXPERIMENT_NAME)).toBeInTheDocument();
     });
   });
 });

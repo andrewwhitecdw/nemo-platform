@@ -46,6 +46,8 @@ interface IntakeTraceDetailViewProps {
   forceListView?: boolean;
   /** When true, opens the first span accordion by default once spans load. Pass in compare mode. */
   defaultOpenFirst?: boolean;
+  /** Replaces the default TraceSummaryHeader when provided. Use in compare columns to inject custom metrics. */
+  slotSummary?: React.ReactNode;
 }
 
 /**
@@ -62,6 +64,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
   hidePageHeader = false,
   forceListView = false,
   defaultOpenFirst = false,
+  slotSummary,
 }) => {
   const {
     data: trace,
@@ -132,7 +135,7 @@ export const IntakeTraceDetailView: FC<IntakeTraceDetailViewProps> = ({
             slotActions={slotPageHeaderActions}
           />
         )}
-        <TraceSummaryHeader trace={trace} />
+        {slotSummary ?? <TraceSummaryHeader trace={trace} />}
         <TraceSpanAccordions
           workspace={workspace}
           trace={trace}
