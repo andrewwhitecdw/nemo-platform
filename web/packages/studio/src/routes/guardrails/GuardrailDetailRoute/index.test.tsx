@@ -5,13 +5,16 @@ import { PLATFORM_BASE_URL } from '@studio/constants/environment';
 import { ROUTES } from '@studio/constants/routes';
 import { mockGuardrailConfigs } from '@studio/mocks/handlers/guardrails';
 import { server } from '@studio/mocks/node';
+import { GuardrailChecksTab } from '@studio/routes/guardrails/GuardrailChecksTab';
 import { GuardrailDetailRoute } from '@studio/routes/guardrails/GuardrailDetailRoute';
+import { GuardrailDetailsTab } from '@studio/routes/guardrails/GuardrailDetailsTab';
 import { getGuardrailDetailRoute } from '@studio/routes/utils';
 import { XL_SELECTOR_TIMEOUT } from '@studio/tests/util/constants';
 import { renderRoute, screen } from '@studio/tests/util/render';
 import { within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
+import { Navigate } from 'react-router-dom';
 
 const WORKSPACE = 'default';
 
@@ -19,6 +22,11 @@ const routes = [
   {
     path: ROUTES.workspace.guardrailDetail,
     element: <GuardrailDetailRoute />,
+    children: [
+      { index: true, element: <Navigate to="details" replace /> },
+      { path: ROUTES.workspace.guardrailDetailDetails, element: <GuardrailDetailsTab /> },
+      { path: ROUTES.workspace.guardrailChecks, element: <GuardrailChecksTab /> },
+    ],
   },
   {
     path: ROUTES.workspace.guardrails,

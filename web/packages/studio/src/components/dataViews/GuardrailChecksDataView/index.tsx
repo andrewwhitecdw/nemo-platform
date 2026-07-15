@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+import { StudioDataView } from '@nemo/common/src/components/DataView/StudioDataView';
+import { RelativeTime } from '@nemo/common/src/components/RelativeTime';
+import { TableEmptyState } from '@nemo/common/src/components/TableEmptyState';
+import { useStudioDataViewState } from '@nemo/common/src/hooks/useStudioDataViewState';
+import { Text } from '@nvidia/foundations-react-core';
+import { getErrorMessage } from '@studio/api/common/utils';
+import { useGuardrailChecksForConfig } from '@studio/api/guardrail-checks/hooks';
+import type { GuardrailCheckEntity } from '@studio/api/guardrail-checks/types';
+import {
+  getCheckInputText,
+  getCheckOutputText,
+} from '@studio/components/dataViews/GuardrailChecksDataView/checkMessages';
+import { ErrorPanel } from '@studio/components/ErrorPanel';
+import { keepPreviousData } from '@tanstack/react-query';
+import { ListChecks } from 'lucide-react';
+import { type ComponentProps, type FC, useCallback } from 'react';
+
+export interface GuardrailChecksDataViewProps {
+  workspace: string;
+  configId: string;
+}
+
+export const GuardrailChecksDataView: FC<GuardrailChecksDataViewProps> = ({
+  workspace,
+  configId,
+}) => {
+  const dataViewState = useStudioDataViewState({
+    defaultSort: { id: 'updated_at', desc: true },
+  });
+
+  const sortState = dataViewState.sorting.state[0];
+  const sortParam = sortState ? `${sortState.desc ? '-' : ''}${sortState.id}` : '-updated_at';
+
+  const { data, isFetching, error } = useGuardrailChecksForConfig(
+    workspace,
+    configId,
+    {
+      page: dataViewState.pagination.state.pageIndex + 1,
+      page_size: dataViewState.pagination.state.pageSize,
+      sort: sortParam,
+    },
+    { placeholderData: keepPreviousData, enabled: Boolean(configId) }
+  );
+
+  const pagination = data?.pagination;
+
+  const makeColumns: ComponentProps<typeof StudioDataView<GuardrailCheckEntity>>['makeColumns'] =
+    useCallback(
+      ({ accessor }) => [
+        accessor('data', {
+          id: 'input',
+          header: 'Input',
+          enableSorting: false,
+          cell({ row }) {
+            const text = getCheckInputText(row.original.data.messages);
+            return (
+              <Text className="truncate" title={text}>
+                {text || '—'}
+              </Text>
+            );
+          },
+        }),
+        accessor('data', {
+          id: 'output',
+          header: 'Output',
+          enableSorting: false,
+          cell({ row }) {
+            const text = getCheckOutputText(row.original.data.messages);
+            return (
+              <Text className="truncate" title={text}>
+                {text || '—'}
+              </Text>
+            );
+          },
+        }),
+        accessor('updated_at', {
+          header: 'Updated',
+          enableSorting: true,
+          size: 140,
+          cell({ row }) {
+            return row.original.updated_at ? (
+              <RelativeTime datetime={row.original.updated_at} />
+            ) : (
+              <Text>—</Text>
+            );
+          },
+        }),
+      ],
+      []
+    );
+
+  return (
+    <StudioDataView
+      dataViewState={dataViewState}
+      makeColumns={makeColumns}
+      attributes={{
+        DataViewRoot: {
+          data: data?.data ?? [],
+          totalCount: pagination?.total_results,
+          requestStatus: error ? 'error' : isFetching ? 'loading' : undefined,
+        },
+        DataViewTableContent: {
+          renderEmptyState: () => (
+            <TableEmptyState
+              icon={<ListChecks className="h-[64px] w-[64px]" />}
+              header="No checks yet"
+              emptyMessage="Checks let you test this guardrail against sample inputs. Creating checks is coming soon."
+            />
+          ),
+          renderErrorState: () => (
+            <ErrorPanel
+              errorMessage={getErrorMessage(error ?? new Error('Failed to fetch guardrail checks'))}
+            />
+          ),
+        },
+      }}
+    />
+  );
+};
