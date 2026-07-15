@@ -34,5 +34,25 @@ ingress:
 platformConfig:
   inference_gateway:
     mock_provider_prefix: igw-mock-
+  jobs:
+    executor_defaults:
+      kubernetes_job:
+        storage:
+          additional_volumes:
+            - name: nmp-additional-volume
+              persistent_volume_claim:
+                claim_name: '{{ include "nmp-core.persistentVolumeClaim" . }}'
+          additional_volume_mounts:
+            - name: nmp-additional-volume
+              mount_path: /mnt/additional_storage
+      volcano_job:
+        storage:
+          additional_volumes:
+            - name: nmp-additional-volume
+              persistent_volume_claim:
+                claim_name: '{{ include "nmp-core.persistentVolumeClaim" . }}'
+          additional_volume_mounts:
+            - name: nmp-additional-volume
+              mount_path: /mnt/additional_storage
   safe_synthesizer:
     job_mode: container
