@@ -2,17 +2,23 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { StudioDataView } from '@nemo/common/src/components/DataView/StudioDataView';
+import { LoadingButton } from '@nemo/common/src/components/LoadingButton';
 import { RelativeTime } from '@nemo/common/src/components/RelativeTime';
 import { TableEmptyState } from '@nemo/common/src/components/TableEmptyState';
 import { useStudioDataViewState } from '@nemo/common/src/hooks/useStudioDataViewState';
-import { Text } from '@nvidia/foundations-react-core';
+import { useToast } from '@nemo/common/src/providers/toast/useToast';
+import { Badge, Text } from '@nvidia/foundations-react-core';
 import { getErrorMessage } from '@studio/api/common/utils';
-import { useGuardrailChecksForConfig } from '@studio/api/guardrail-checks/hooks';
+import {
+  useGuardrailChecksForConfig,
+  useRunGuardrailCheck,
+} from '@studio/api/guardrail-checks/hooks';
 import type { GuardrailCheckEntity } from '@studio/api/guardrail-checks/types';
 import {
   getCheckInputText,
   getCheckOutputText,
 } from '@studio/components/dataViews/GuardrailChecksDataView/checkMessages';
+import { getLatestRunStatus } from '@studio/components/dataViews/GuardrailChecksDataView/checkStatus';
 import { ErrorPanel } from '@studio/components/ErrorPanel';
 import { keepPreviousData } from '@tanstack/react-query';
 import { ListChecks } from 'lucide-react';
@@ -27,6 +33,16 @@ export const GuardrailChecksDataView: FC<GuardrailChecksDataViewProps> = ({
   workspace,
   configId,
 }) => {
+  const toast = useToast();
+  const runMutation = useRunGuardrailCheck({
+    onSuccess: (result) => {
+      toast.success(`Ran "${result.entity.name}" — status: ${result.run.status}`);
+    },
+    onError: (error) => {
+      toast.error(getErrorMessage(error, 'Failed to run check'));
+    },
+  });
+
   const dataViewState = useStudioDataViewState({
     defaultSort: { id: 'updated_at', desc: true },
   });
@@ -88,8 +104,67 @@ export const GuardrailChecksDataView: FC<GuardrailChecksDataViewProps> = ({
             );
           },
         }),
+        accessor('data', {
+          id: 'status',
+          header: 'Status',
+          enableSorting: false,
+          size: 120,
+          cell({ row }) {
+            const status = getLatestRunStatus(row.original);
+            if (!status) {
+              return (
+                <Badge color="gray" kind="solid">
+                  Never run
+                </Badge>
+              );
+            }
+            if (status === 'success') {
+              return (
+                <Badge color="green" kind="solid">
+                  Pass
+                </Badge>
+              );
+            }
+            if (status === 'blocked') {
+              return (
+                <Badge color="red" kind="solid">
+                  Fail
+                </Badge>
+              );
+            }
+            return (
+              <Badge color="gray" kind="solid">
+                Unknown
+              </Badge>
+            );
+          },
+        }),
+        accessor('data', {
+          id: 'run',
+          header: '',
+          enableSorting: false,
+          size: 96,
+          cell({ row }) {
+            const check = row.original;
+            const isRunning = runMutation.isPending && runMutation.variables?.check.id === check.id;
+            return (
+              <LoadingButton
+                kind="secondary"
+                height={28}
+                loading={isRunning}
+                disabled={runMutation.isPending}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  runMutation.mutate({ workspace, check });
+                }}
+              >
+                Run
+              </LoadingButton>
+            );
+          },
+        }),
       ],
-      []
+      [runMutation, workspace]
     );
 
   return (
