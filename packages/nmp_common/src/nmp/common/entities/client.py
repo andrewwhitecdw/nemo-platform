@@ -45,12 +45,12 @@ class EntityClient(_PluginEntityClient):
         Returns:
             A new EntityClient backed by an SDK with service principal headers.
         """
-        from nemo_platform.resources.entities import AsyncEntitiesResource
         from nmp.common.observability import MARK_INTERNAL_REQUEST_HEADERS
 
-        underlying_sdk = self.entities_api._client
         headers: dict[str, str] = {"X-NMP-Principal-Id": f"service:{service_name}"}
         if internal:
             headers.update(MARK_INTERNAL_REQUEST_HEADERS)
-        service_sdk = underlying_sdk.with_options(set_default_headers=headers)
-        return EntityClient(AsyncEntitiesResource(service_sdk))
+        # with_options merges headers into the client's defaults and shares the
+        # underlying httpx transport (connection pool, auth), so this is cheap.
+        service_client = self._client.with_options(headers=headers)
+        return EntityClient(service_client)
