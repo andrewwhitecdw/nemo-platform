@@ -11,9 +11,9 @@ if [ "${STALE_HOURS}" -lt 1 ]; then
   exit 1
 fi
 
-owner="${GITHUB_REPOSITORY_OWNER,,}"
 repo="${GITHUB_REPOSITORY#*/}"
 repo="${repo,,}"
+repo_root="$(git rev-parse --show-toplevel)"
 
 date_utc() {
   if command -v gdate >/dev/null 2>&1; then
@@ -27,14 +27,42 @@ date_utc() {
 cutoff="$(date_utc "${STALE_HOURS} hours ago")"
 
 # GitHub's package version API exposes updated_at, not a separate last-pulled timestamp.
-# These are the docker-cpu images published by .github/workflows/ci.yaml.
-images=(
-  "nmp-api"
-  "nmp-core"
-  "nmp-cpu-tasks"
-)
+# Containers use nightly-<timestamp>. Existing Helm charts use
+# <semver>-night-<timestamp>; the release workflow currently emits -nightly-.
+nightly_tag_pattern='^(nightly-[0-9]{14}|[0-9]+[.][0-9]+[.][0-9]+-(night|nightly)-[0-9]{14})$'
 
-echo "Scanning ghcr.io/${owner}/${repo} image versions last updated before ${cutoff}"
+# NGC metadata is required for each released container and chart. Its filename
+# is also the corresponding GHCR package name.
+if ! package_id_lines="$(
+  find "${repo_root}/.github/assets/ngc/containers" \
+    "${repo_root}/.github/assets/ngc/charts" \
+    -maxdepth 1 -type f -name '*.md' -exec basename {} .md \; | sort -u
+)"; then
+  echo "Failed to discover NGC metadata files." >&2
+  exit 1
+fi
+
+package_ids=()
+if [ -n "${package_id_lines}" ]; then
+  while IFS= read -r package_id; do
+    package_ids+=("${package_id}")
+  done <<< "${package_id_lines}"
+fi
+
+case "${CLEANUP_SCOPE:-ci}" in
+  ci)
+    tag_filter="select(((.metadata.container.tags // []) | any(test(\"${nightly_tag_pattern}\"))) | not)"
+    ;;
+  nightly-release)
+    tag_filter="select((.metadata.container.tags // []) | any(test(\"${nightly_tag_pattern}\")))"
+    ;;
+  *)
+    echo "cleanup_scope must be ci or nightly-release, got: ${CLEANUP_SCOPE}" >&2
+    exit 1
+    ;;
+esac
+
+echo "Scanning ${CLEANUP_SCOPE:-ci} package versions last updated before ${cutoff}"
 echo "dry_run=${DRY_RUN}"
 
 total_deleted=0
@@ -51,6 +79,7 @@ find_stale_versions() {
     .[] |
     select(.updated_at != null and .updated_at < \"${cutoff}\") |
     select(((.metadata.container.tags // []) | index(\"latest\")) | not) |
+    ${tag_filter} |
     [.id, .name, .updated_at, ((.metadata.container.tags // []) | join(\",\"))] |
     @tsv
   "
@@ -58,10 +87,10 @@ find_stale_versions() {
   gh api --paginate "${endpoint}/versions?per_page=100" --jq "${jq_filter}"
 }
 
-for image in "${images[@]}"; do
-  package_name="${repo}/${image}"
+for package_id in "${package_ids[@]}"; do
+  package_name="${repo}/${package_id}"
   encoded_package_name="$(url_encode "${package_name}")"
-  endpoint="/orgs/${owner}/packages/container/${encoded_package_name}"
+  endpoint="/orgs/${GITHUB_REPOSITORY_OWNER}/packages/container/${encoded_package_name}"
 
   echo "::group::${package_name}"
 

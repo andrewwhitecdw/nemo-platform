@@ -3,18 +3,25 @@
 
 import logging
 import threading
+import time
 import traceback
+from typing import cast
 
-import nemo_platform
-from nemo_platform import APIStatusError, NeMoPlatform
-from nemo_platform.types.jobs import PlatformJobStepWithContext
-from nemo_platform.types.jobs.platform_job_steps_list_filter_param import PlatformJobStepsListFilterParam
+from nemo_platform import NeMoPlatform
+from nemo_platform_plugin.client.adapter import client_from_platform
+from nemo_platform_plugin.client.errors import NemoClientError, NemoHTTPError
+from nemo_platform_plugin.jobs.client import JobsClient
+from nemo_platform_plugin.jobs.types import (
+    ListStepsQueryParams,
+    PlatformJobStatusUpdateRequest,
+    PlatformJobStepWithContext,
+)
 from nmp.common.controller import Controller
 from nmp.common.jobs.schemas import PlatformJobStatus
 from nmp.common.observability import start_span_with_ctx
 from nmp.core.jobs.app.ctx import JobBackendContext, JobContext
 from nmp.core.jobs.controllers.backends import JobUpdate, extract_provider_profile
-from nmp.core.jobs.controllers.backends.exceptions import ResourceAllocationError
+from nmp.core.jobs.controllers.backends.exceptions import ResourceAllocationError, SchedulingDeferred
 from nmp.core.jobs.controllers.backends.registry import BackendRegistry
 from nmp.core.jobs.controllers.diagnostics import log_job_diagnostics_if_debug
 from opentelemetry import metrics, trace
@@ -36,6 +43,10 @@ class JobScheduler(Controller):
     ) -> None:
         self._backend_registry = backend_registry
         self._nmp_sdk = nmp_sdk
+        # Typed Jobs client sharing the SDK's transport; every call passes
+        # ``workspace=`` explicitly (incl. cross-workspace "-"), so the client's
+        # default workspace is never relied upon.
+        self._jobs = client_from_platform(nmp_sdk, JobsClient)
         self._stop_signal = stop_signal
         self._is_healthy = False
         self._logger = logger
@@ -60,11 +71,12 @@ class JobScheduler(Controller):
             return
 
         steps = []
+        fetch_started_at = time.monotonic()
         with tracer.start_as_current_span("jobs_scheduler/fetch_steps_for_scheduling"):
             try:
                 steps = self.get_steps_for_scheduling()
                 self._is_healthy = True
-            except nemo_platform.APIError:
+            except NemoClientError:
                 self._is_healthy = False
                 logger.exception("Could not fetch job steps for scheduling", exc_info=True)
                 return
@@ -73,23 +85,36 @@ class JobScheduler(Controller):
             logger.info(f"Got {len(steps)} job steps to schedule")
         else:
             logger.debug("No job steps to schedule")
+        logger.debug(
+            "Scheduler fetched job steps",
+            extra={"count": len(steps), "duration_seconds": time.monotonic() - fetch_started_at},
+        )
         for step in steps:
             with start_span_with_ctx(
                 tracer, "jobs_scheduler/schedule_step", JobContext(id=step.job, step_name=step.name)
             ):
                 try:
+                    schedule_started_at = time.monotonic()
                     update = self.schedule_step(step)
-                    logger.info("Scheduled job step")
+                    logger.debug(
+                        "Scheduled job step",
+                        extra={
+                            "job": step.job,
+                            "step": step.name,
+                            "workspace": step.workspace,
+                            "duration_seconds": time.monotonic() - schedule_started_at,
+                            "status": update.status,
+                        },
+                    )
                     try:
-                        self._nmp_sdk.jobs.steps.update_status(
-                            step.name,
-                            workspace=step.workspace,
-                            job=step.job,
+                        self._update_step_status_with_timing(
+                            step=step,
+                            phase="schedule",
                             status=update.status,
-                            status_details=update.status_details,  # type: ignore
-                            error_details=update.error_details,  # type: ignore
+                            status_details=update.status_details,
+                            error_details=update.error_details,
                         )
-                    except APIStatusError as e:
+                    except NemoHTTPError as e:
                         # Stopgap for a scheduler/reconciler race: by the time the scheduler persists
                         # CREATED -> PENDING, another controller pass may already have advanced the
                         # step to ACTIVE (or later). In that case, treating the stale PENDING write
@@ -119,13 +144,22 @@ class JobScheduler(Controller):
                         context="resource allocation error during scheduling",
                     )
                     self._step_scheduling_errors.add(1, attributes={"error_type": "resource_allocation"})
-                    self._nmp_sdk.jobs.steps.update_status(
-                        step.name,
-                        workspace=step.workspace,
-                        job=step.job,
-                        status=PlatformJobStatus.ERROR.value,
+                    self._update_step_status_with_timing(
+                        step=step,
+                        phase="resource_allocation_error",
+                        status=PlatformJobStatus.ERROR,
                         status_details={"message": e.message},
                         error_details={"message": e.message},
+                    )
+                except SchedulingDeferred as e:
+                    logger.debug(
+                        "Scheduling deferred for job step",
+                        extra={
+                            "job": step.job,
+                            "step": step.name,
+                            "workspace": step.workspace,
+                            "reason": e.message,
+                        },
                     )
                 except Exception as e:
                     logger.exception("Could not schedule job step", exc_info=True)
@@ -136,31 +170,85 @@ class JobScheduler(Controller):
                         context="unexpected scheduling error",
                     )
                     self._step_scheduling_errors.add(1, attributes={"error_type": "unknown"})
-                    self._nmp_sdk.jobs.steps.update_status(
-                        step.name,
-                        workspace=step.workspace,
-                        job=step.job,
-                        status=PlatformJobStatus.ERROR.value,
+                    self._update_step_status_with_timing(
+                        step=step,
+                        phase="unexpected_error",
+                        status=PlatformJobStatus.ERROR,
                         status_details={"message": str(e)},
                         error_details={"message": str(e), "error": traceback.format_exc()},
                     )
+
+    def _update_step_status_with_timing(
+        self,
+        *,
+        step: PlatformJobStepWithContext,
+        phase: str,
+        status: PlatformJobStatus,
+        status_details: dict[str, object] | None = None,
+        error_details: dict[str, object] | None = None,
+    ):
+        started_at = time.monotonic()
+        update_fields: dict = {"status": status}
+        if status_details is not None:
+            update_fields["status_details"] = status_details
+        if error_details is not None:
+            update_fields["error_details"] = error_details
+        try:
+            response = self._jobs.update_job_step_status(
+                name=step.name,
+                workspace=step.workspace,
+                job=step.job,
+                body=PlatformJobStatusUpdateRequest(**update_fields),
+            ).data()
+        except Exception:
+            logger.warning(
+                "Scheduler step status update failed",
+                extra={
+                    "job": step.job,
+                    "step": step.name,
+                    "workspace": step.workspace,
+                    "phase": phase,
+                    "from_status": step.status,
+                    "to_status": status,
+                    "duration_seconds": time.monotonic() - started_at,
+                },
+            )
+            raise
+        logger.debug(
+            "Scheduler step status update succeeded",
+            extra={
+                "job": step.job,
+                "step": step.name,
+                "workspace": step.workspace,
+                "phase": phase,
+                "from_status": step.status,
+                "to_status": status,
+                "duration_seconds": time.monotonic() - started_at,
+            },
+        )
+        return response
 
     def get_steps_for_scheduling(self) -> list[PlatformJobStepWithContext]:
         """
         Return the oldest set of steps to schedule. We using the
         set of pending steps as our queue for what to schedule next.
         """
-        # Iterate through all pages to get all steps
+        # The steps-list route parses ``filter`` as a deepObject query param, so
+        # the status list is sent as ``filter[status]=created,resuming`` (comma
+        # form), which the server splits back into a list.
         steps = []
-        filter_params: PlatformJobStepsListFilterParam = {
-            "status": [PlatformJobStatus.CREATED.value, PlatformJobStatus.RESUMING.value]
-        }
-        for step in self._nmp_sdk.jobs.steps.list(
+        query = cast(
+            ListStepsQueryParams,
+            {
+                "filter[status]": f"{PlatformJobStatus.CREATED.value},{PlatformJobStatus.RESUMING.value}",
+                "sort": "created_at",
+            },
+        )
+        for step in self._jobs.list_steps(
             name="-",  # Use "-" to indicate all jobs
             workspace="-",  # Cross-workspace query
-            filter=filter_params,
-            sort="-created_at",
-        ):
+            query_params=query,
+        ).items():
             steps.append(step)
         return steps
 
@@ -180,16 +268,16 @@ class JobScheduler(Controller):
         self,
         step: PlatformJobStepWithContext,
         update: JobUpdate,
-        error: APIStatusError,
+        error: NemoHTTPError,
     ) -> bool:
-        if error.status_code != 409 or update.status != PlatformJobStatus.PENDING.value:
+        if error.status_code != 409 or update.status != PlatformJobStatus.PENDING:
             return False
 
-        current_step = self._nmp_sdk.jobs.steps.retrieve(
-            step.name,
+        current_step = self._jobs.get_job_step(
+            name=step.name,
             workspace=step.workspace,
             job=step.job,
-        )
+        ).data()
         original_status = PlatformJobStatus(step.status)
         current_status = PlatformJobStatus(current_step.status)
         return current_status != original_status and original_status.can_transition_to(current_status)

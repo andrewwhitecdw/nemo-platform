@@ -205,6 +205,10 @@ export const getWorkspaceInferenceProvidersRoute = (
   return base;
 };
 
+export const getWorkspaceVirtualModelsRoute = (workspace: string) => {
+  return generatePath(ROUTES.workspace.virtualModels, { workspace });
+};
+
 export const getWorkspaceDeploymentsRoute = (workspace: string) => {
   return generatePath(ROUTES.workspace.deployments, { workspace });
 };
@@ -309,34 +313,42 @@ export const getExperimentGroupDetailRoute = (workspace: string, experimentGroup
   });
 };
 
-export const getExperimentDetailRoute = (
+export const getEvaluationDetailRoute = (
   workspace: string,
   experimentGroupName: string,
-  experimentName: string
+  evaluationName: string
 ) => {
-  return generatePath(ROUTES.workspace.experimentDetail, {
+  return generatePath(ROUTES.workspace.evaluationDetail, {
     workspace,
     experimentGroupName: encodeURIComponent(experimentGroupName),
-    experimentName: encodeURIComponent(experimentName),
+    evaluationName: encodeURIComponent(evaluationName),
   });
 };
 
-export const getExperimentTraceDetailRoute = (
+export const getEvaluationTraceDetailRoute = (
   workspace: string,
   experimentGroupName: string,
-  experimentName: string,
+  evaluationName: string,
   traceId: string
 ): string => {
-  return generatePath(ROUTES.workspace.experimentTraceDetail, {
+  return generatePath(ROUTES.workspace.evaluationTraceDetail, {
     workspace,
     experimentGroupName: encodeURIComponent(experimentGroupName),
-    experimentName: encodeURIComponent(experimentName),
+    evaluationName: encodeURIComponent(evaluationName),
     traceId,
   });
 };
 
 export const getPromptTuningFormRoute = (workspace: string, options?: { model?: string }) => {
   const basePath = generatePath(ROUTES.workspace.promptTuningForm, { workspace });
+  if (options?.model) {
+    return `${basePath}?model=${encodeURIComponent(options.model)}`;
+  }
+  return basePath;
+};
+
+export const getNewCustomizationJobRoute = (workspace: string, options?: { model?: string }) => {
+  const basePath = generatePath(ROUTES.workspace.newCustomizationJob, { workspace });
   if (options?.model) {
     return `${basePath}?model=${encodeURIComponent(options.model)}`;
   }
@@ -478,6 +490,15 @@ export const getDataDesignerJobDetailsRoute = (workspace: string, dataDesignerJo
 
 export const getNewDataDesignerJobRoute = (workspace: string) => {
   return generatePath(ROUTES.workspace.dataDesignerJobNew, { workspace });
+};
+
+export const getDataDesignerJobBuildRoute = (workspace: string) => {
+  return generatePath(ROUTES.workspace.dataDesignerJobBuild, { workspace });
+};
+
+/** Not linked from any UI — reachable only by typing the URL. */
+export const getLegacyNewDataDesignerJobRoute = (workspace: string) => {
+  return generatePath(ROUTES.workspace.dataDesignerJobNewLegacy, { workspace });
 };
 
 export const getModelChatRoute = (model: NamedEntityRef) => {

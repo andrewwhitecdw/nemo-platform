@@ -18,6 +18,7 @@ from typing import Generator
 import pytest
 from nmp.testing.pytest_outcomes import pytest_skip as skip_test
 
+from tests.auth_idp.xdist import append_xdist_group_suffix
 from tests.discovery_exclusions import TEST_DISCOVERY_EXCLUSIONS
 
 # Set test environment variables BEFORE any imports
@@ -211,6 +212,7 @@ def pytest_collection_modifyitems(config, items):
     category_markers = {
         "unit",
         "e2e",
+        "auth_idp",
         "smoke_gpu_tasks",
         "smoke_nmp_automodel_tasks",
         "smoke_nmp_automodel_training",
@@ -247,6 +249,13 @@ def pytest_collection_modifyitems(config, items):
         if not marker_names.intersection(category_markers):
             item.add_marker(pytest.mark.unit)
 
+        if getattr(config.option, "numprocesses", None) or getattr(config, "workerinput", None) is not None:
+            group_names = set()
+            for mark in item.iter_markers("xdist_group"):
+                name = mark.args[0] if mark.args else mark.kwargs.get("name", "default")
+                group_names.add(str(name))
+            item._nodeid = append_xdist_group_suffix(item.nodeid, group_names)
+
 
 # ============================================================================
 # Pytest command-line options
@@ -275,6 +284,20 @@ def pytest_addoption(parser):
         default=True,
         help="Run integration tests (enabled by default)",
     )
+    parser.addoption(
+        "--feature",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="Enable optional e2e feature sets (repeatable), e.g. --feature gpu",
+    )
+
+
+def _e2e_features_enabled(config: pytest.Config) -> set[str]:
+    features = {feature.lower() for feature in config.getoption("--feature") or []}
+    if os.environ.get("RUN_NSS_K8S_E2E") == "1":
+        features.add("gpu")
+    return features
 
 
 def pytest_runtest_setup(item):
@@ -293,8 +316,12 @@ def pytest_runtest_setup(item):
     if "container_only" in [marker.name for marker in item.iter_markers()]:
         if not os.environ.get("NMP_BASE_URL"):
             skip_test("Skipping container-only test (requires NMP_BASE_URL)")
+    if "requires_gpu" in [marker.name for marker in item.iter_markers()]:
+        if "gpu" not in _e2e_features_enabled(item.config):
+            skip_test("Skipping GPU container e2e (pass --feature gpu)")
 
 
+from xdist.scheduler.loadgroup import LoadGroupScheduling  # noqa: E402
 from xdist.scheduler.loadscope import LoadScopeScheduling  # noqa: E402
 
 # Temporary workaround for https://github.com/pytest-dev/pytest-xdist/issues/1189
@@ -310,3 +337,7 @@ def _patched_reschedule(self, node):
 
 
 LoadScopeScheduling._reschedule = _patched_reschedule  # type: ignore[invalid-assignment]
+
+
+def pytest_xdist_make_scheduler(config, log):
+    return LoadGroupScheduling(config, log)

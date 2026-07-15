@@ -74,7 +74,7 @@ class ExperimentGroupsResource(SyncAPIResource):
         default_sort: str | Omit = omit,
         description: str | Omit = omit,
         insight_id: str | Omit = omit,
-        metadata: Dict[str, object] | Omit = omit,
+        metadata: Dict[str, str] | Omit = omit,
         summary: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -90,9 +90,9 @@ class ExperimentGroupsResource(SyncAPIResource):
         Args:
           name: Workspace-unique group name.
 
-          default_sort: Default sort for this group's experiments list, as a `sort`-param string
+          default_sort: Default sort for this group's evaluations list, as a `sort`-param string
               (leading '-' = descending); defaults to '-created_at'. Accepts any field the
-              experiments list `sort` param does; clients apply it as the list `sort` param.
+              evaluations list `sort` param does; clients apply it as the list `sort` param.
 
           description: Human-readable purpose of the group.
 
@@ -191,7 +191,7 @@ class ExperimentGroupsResource(SyncAPIResource):
         default_sort: str | Omit = omit,
         description: str | Omit = omit,
         insight_id: str | Omit = omit,
-        metadata: Dict[str, object] | Omit = omit,
+        metadata: Dict[str, str] | Omit = omit,
         summary: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -206,9 +206,9 @@ class ExperimentGroupsResource(SyncAPIResource):
         Args:
           body_name: Workspace-unique group name.
 
-          default_sort: Default sort for this group's experiments list, as a `sort`-param string
+          default_sort: Default sort for this group's evaluations list, as a `sort`-param string
               (leading '-' = descending); defaults to '-created_at'. Accepts any field the
-              experiments list `sort` param does; clients apply it as the list `sort` param.
+              evaluations list `sort` param does; clients apply it as the list `sort` param.
 
           description: Human-readable purpose of the group.
 
@@ -274,7 +274,9 @@ class ExperimentGroupsResource(SyncAPIResource):
         List Experiment Groups
 
         Args:
-          filter: Filter experiment groups by name.
+          filter:
+              Filter experiment groups by name, or by a metadata key/value:
+              filter[metadata.<key>]=<value>.
 
           page: Page number.
 
@@ -385,7 +387,7 @@ class AsyncExperimentGroupsResource(AsyncAPIResource):
         default_sort: str | Omit = omit,
         description: str | Omit = omit,
         insight_id: str | Omit = omit,
-        metadata: Dict[str, object] | Omit = omit,
+        metadata: Dict[str, str] | Omit = omit,
         summary: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -401,9 +403,9 @@ class AsyncExperimentGroupsResource(AsyncAPIResource):
         Args:
           name: Workspace-unique group name.
 
-          default_sort: Default sort for this group's experiments list, as a `sort`-param string
+          default_sort: Default sort for this group's evaluations list, as a `sort`-param string
               (leading '-' = descending); defaults to '-created_at'. Accepts any field the
-              experiments list `sort` param does; clients apply it as the list `sort` param.
+              evaluations list `sort` param does; clients apply it as the list `sort` param.
 
           description: Human-readable purpose of the group.
 
@@ -502,7 +504,7 @@ class AsyncExperimentGroupsResource(AsyncAPIResource):
         default_sort: str | Omit = omit,
         description: str | Omit = omit,
         insight_id: str | Omit = omit,
-        metadata: Dict[str, object] | Omit = omit,
+        metadata: Dict[str, str] | Omit = omit,
         summary: str | Omit = omit,
         # Use the following arguments if you need to pass additional parameters to the API that aren't available via kwargs.
         # The extra values given here take precedence over values defined on the client or passed to this method.
@@ -517,9 +519,9 @@ class AsyncExperimentGroupsResource(AsyncAPIResource):
         Args:
           body_name: Workspace-unique group name.
 
-          default_sort: Default sort for this group's experiments list, as a `sort`-param string
+          default_sort: Default sort for this group's evaluations list, as a `sort`-param string
               (leading '-' = descending); defaults to '-created_at'. Accepts any field the
-              experiments list `sort` param does; clients apply it as the list `sort` param.
+              evaluations list `sort` param does; clients apply it as the list `sort` param.
 
           description: Human-readable purpose of the group.
 
@@ -585,7 +587,9 @@ class AsyncExperimentGroupsResource(AsyncAPIResource):
         List Experiment Groups
 
         Args:
-          filter: Filter experiment groups by name.
+          filter:
+              Filter experiment groups by name, or by a metadata key/value:
+              filter[metadata.<key>]=<value>.
 
           page: Page number.
 
