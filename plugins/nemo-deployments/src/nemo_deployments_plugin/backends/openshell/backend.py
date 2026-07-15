@@ -27,9 +27,8 @@ import hashlib
 import logging
 import shlex
 import time
-from typing import Any
+from typing import TYPE_CHECKING, Any, cast
 
-import grpc
 from nemo_deployments_plugin.backends.base import BackendStatusUpdate, DeploymentBackend, LogResult, VolumeStatusUpdate
 from nemo_deployments_plugin.backends.labels import (
     DEPLOYMENT_NAME_LABEL,
@@ -53,27 +52,65 @@ from nemo_deployments_plugin.entities import Container, DeploymentConfig
 from nemo_deployments_plugin.types import DeploymentStatus, Endpoint
 from nemo_platform.resources.entities import AsyncEntitiesResource
 from nemo_platform_plugin.entity_client import NemoEntitiesClient, NemoEntityNotFoundError
-from openshell._proto import openshell_pb2 as pb
-from openshell._proto import openshell_pb2_grpc as pb_grpc
+
+if TYPE_CHECKING:
+    import grpc
+    from openshell._proto import openshell_pb2 as pb
+    from openshell._proto import openshell_pb2_grpc as pb_grpc
 
 logger = logging.getLogger(__name__)
 
-_PHASE_TO_STATUS: dict[int, DeploymentStatus] = {
-    pb.SANDBOX_PHASE_UNSPECIFIED: "UNKNOWN",
-    pb.SANDBOX_PHASE_PROVISIONING: "STARTING",
-    pb.SANDBOX_PHASE_READY: "READY",
-    pb.SANDBOX_PHASE_ERROR: "FAILED",
-    pb.SANDBOX_PHASE_DELETING: "DELETING",
-    pb.SANDBOX_PHASE_UNKNOWN: "UNKNOWN",
-}
+_OPENSHELL_INSTALL_HINT = (
+    "The 'openshell' package is required for OpenShellDeploymentBackend. "
+    "Install it with: uv sync --package nemo-deployments-plugin --extra openshell"
+)
 
 _SERVE_LOG = "/tmp/nemo-serve.log"
+
+# Cached on first status read; needs the proto enums so it cannot be built at import
+# time (see _ensure_openshell). None until built.
+_PHASE_TO_STATUS: dict[int, DeploymentStatus] | None = None
+
+
+def _ensure_openshell() -> None:
+    """Import grpc + the openshell proto stubs, binding them as module globals.
+
+    Deferred so importing this backend (and the registry that eagerly imports it)
+    does not require the optional ``openshell`` package, matching the docker/k8s
+    backends. Only ``TYPE_CHECKING`` imports the names, so the type checker sees pure
+    modules (never ``None``); the runtime binding lives in ``globals()``. Constructing
+    the backend calls this and raises a clear error when the package is absent.
+    """
+    if globals().get("pb") is not None:
+        return
+    try:
+        import grpc
+        from openshell._proto import openshell_pb2 as pb
+        from openshell._proto import openshell_pb2_grpc as pb_grpc
+    except ImportError as exc:
+        raise RuntimeError(_OPENSHELL_INSTALL_HINT) from exc
+    globals().update(grpc=grpc, pb=pb, pb_grpc=pb_grpc)
+
+
+def _phase_to_status(phase: int) -> DeploymentStatus:
+    global _PHASE_TO_STATUS
+    if _PHASE_TO_STATUS is None:
+        _PHASE_TO_STATUS = {
+            pb.SANDBOX_PHASE_UNSPECIFIED: "UNKNOWN",
+            pb.SANDBOX_PHASE_PROVISIONING: "STARTING",
+            pb.SANDBOX_PHASE_READY: "READY",
+            pb.SANDBOX_PHASE_ERROR: "FAILED",
+            pb.SANDBOX_PHASE_DELETING: "DELETING",
+            pb.SANDBOX_PHASE_UNKNOWN: "UNKNOWN",
+        }
+    return _PHASE_TO_STATUS.get(phase, "UNKNOWN")
 
 
 class OpenShellDeploymentBackend(DeploymentBackend):
     """Manage deployments as OpenShell sandboxes via the gateway gRPC API."""
 
     def init(self) -> None:
+        _ensure_openshell()
         self._executor_config = OpenShellExecutorConfig.model_validate(self._config)
         self._entities = NemoEntitiesClient(AsyncEntitiesResource(self._sdk))
         # Build the policy once (fail fast on a bad path/shape). The gateway default
@@ -256,7 +293,7 @@ class OpenShellDeploymentBackend(DeploymentBackend):
             )
 
         phase = response.sandbox.status.phase
-        status = _PHASE_TO_STATUS.get(phase, "UNKNOWN")
+        status = _phase_to_status(phase)
         message = _condition_message(response.sandbox.status) or f"Sandbox phase {pb.SandboxPhase.Name(phase)}"
         # Re-derive endpoints on every poll: the reconciler overwrites the deployment's
         # endpoints from each read_status, so they must be returned here (not only on create).
@@ -464,7 +501,9 @@ def _format_log_line(line: Any) -> str:
 
 def _rpc_code(exc: grpc.RpcError) -> grpc.StatusCode | None:
     getter = getattr(exc, "code", None)
-    return getter() if callable(getter) else None
+    if not callable(getter):
+        return None
+    return cast("grpc.StatusCode", getter())
 
 
 def _rpc_detail(exc: grpc.RpcError) -> str:

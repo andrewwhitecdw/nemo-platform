@@ -20,10 +20,12 @@ tool runner) can reuse it without importing deployment types.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
-from openshell._proto import sandbox_pb2 as sb
+
+if TYPE_CHECKING:
+    from openshell._proto import sandbox_pb2 as sb
 
 # Default filesystem/process shape for a NAT-agent OpenShell image, verified against
 # a live gateway (AIRCORE-889): /opt holds the uv-managed interpreter the venv nat
@@ -128,12 +130,33 @@ def generate_sandbox_policy(*, filesystem: SandboxFilesystem, egress: PlatformEg
     return build_sandbox_policy(generate_policy_dict(filesystem=filesystem, egress=egress))
 
 
+_OPENSHELL_INSTALL_HINT = (
+    "The 'openshell' package is required to build OpenShell sandbox policies. "
+    "Install it with: uv sync --package nemo-deployments-plugin --extra openshell"
+)
+
+
+def _ensure_sb() -> None:
+    """Import the openshell sandbox proto lazily and bind it as a module global, so
+    this module loads without the optional ``openshell`` package (matching the
+    docker/k8s backends). The first policy build triggers this.
+    """
+    if globals().get("sb") is not None:
+        return
+    try:
+        from openshell._proto import sandbox_pb2 as sb
+    except ImportError as exc:
+        raise RuntimeError(_OPENSHELL_INSTALL_HINT) from exc
+    globals()["sb"] = sb
+
+
 def build_sandbox_policy(data: dict[str, Any]) -> Any:
     """Build a ``SandboxPolicy`` proto from a parsed policy mapping.
 
     Accepts both ``filesystem_policy`` (the documented YAML key) and ``filesystem``
     (the proto field name) for the filesystem block.
     """
+    _ensure_sb()
     kwargs: dict[str, Any] = {"version": int(data.get("version", 1))}
 
     filesystem = data.get("filesystem_policy") or data.get("filesystem")
