@@ -16,7 +16,7 @@ import { useWorkspaceFromPath } from '@studio/hooks/useWorkspaceFromPath';
 import { useBreadcrumbs } from '@studio/providers/breadcrumbs/useBreadcrumbs';
 import {
   getGuardrailChecksRoute,
-  getGuardrailDetailsRoute,
+  getGuardrailConfigRoute,
   getGuardrailsRoute,
 } from '@studio/routes/utils';
 import { useRequiredPathParams } from '@studio/util/hooks/useRequiredPathParams';
@@ -39,7 +39,7 @@ export const GuardrailDetailRoute: FC = () => {
   );
   const {
     params: { selectedTab },
-  } = match ?? { params: { selectedTab: 'details' } };
+  } = match ?? { params: { selectedTab: 'config' } };
 
   useBreadcrumbs({
     items: [
@@ -115,9 +115,9 @@ export const GuardrailDetailRoute: FC = () => {
           value={selectedTab}
           items={[
             {
-              value: 'details',
-              children: 'Details',
-              href: getGuardrailDetailsRoute(workspace, guardrailConfigName),
+              value: 'config',
+              children: 'Configuration',
+              href: getGuardrailConfigRoute(workspace, guardrailConfigName),
             },
             {
               value: 'checks',

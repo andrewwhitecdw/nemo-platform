@@ -19,7 +19,7 @@ const GuardrailDetailRoute = lazy(() =>
   }))
 );
 
-const GuardrailDetailsTab = lazy(() =>
+const GuardrailConfigTab = lazy(() =>
   import('@studio/routes/guardrails/GuardrailDetailsTab').then((m) => ({
     default: m.GuardrailDetailsTab,
   }))
@@ -44,11 +44,11 @@ export const guardrailsRoutes: RouteObject[] = gateGuardrailsRoutes([
     children: [
       {
         index: true,
-        element: <Navigate to="details" replace />,
+        element: <Navigate to="config" replace />,
       },
       {
-        path: ROUTES.workspace.guardrailDetailDetails,
-        element: <GuardrailDetailsTab />,
+        path: ROUTES.workspace.guardrailConfig,
+        element: <GuardrailConfigTab />,
       },
       {
         path: ROUTES.workspace.guardrailChecks,

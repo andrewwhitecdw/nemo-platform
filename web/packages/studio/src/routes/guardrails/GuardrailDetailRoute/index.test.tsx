@@ -23,8 +23,8 @@ const routes = [
     path: ROUTES.workspace.guardrailDetail,
     element: <GuardrailDetailRoute />,
     children: [
-      { index: true, element: <Navigate to="details" replace /> },
-      { path: ROUTES.workspace.guardrailDetailDetails, element: <GuardrailDetailsTab /> },
+      { index: true, element: <Navigate to="config" replace /> },
+      { path: ROUTES.workspace.guardrailConfig, element: <GuardrailDetailsTab /> },
       { path: ROUTES.workspace.guardrailChecks, element: <GuardrailChecksTab /> },
     ],
   },

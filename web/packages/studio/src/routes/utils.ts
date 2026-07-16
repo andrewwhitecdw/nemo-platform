@@ -370,8 +370,8 @@ export const getGuardrailDetailRoute = (workspace: string, guardrailConfigName: 
   });
 };
 
-export const getGuardrailDetailsRoute = (workspace: string, guardrailConfigName: string) => {
-  return generatePath(ROUTES.workspace.guardrailDetailDetails, {
+export const getGuardrailConfigRoute = (workspace: string, guardrailConfigName: string) => {
+  return generatePath(ROUTES.workspace.guardrailConfig, {
     workspace,
     guardrailConfigName,
   });
