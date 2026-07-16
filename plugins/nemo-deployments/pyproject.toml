@@ -24,6 +24,9 @@ deployments = "nemo_deployments_plugin.service:DeploymentsService"
 [project.entry-points."nemo.sandbox_profiles"]
 openshell = "nemo_deployments_plugin.backends.openshell.sandbox_profile:PROFILE"
 
+[project.entry-points."nemo.skills"]
+deployments = "nemo_deployments_plugin.skills:skills_dir"
+
 [project.entry-points."nemo.controllers"]
 deployments = "nemo_deployments_plugin.controller:DeploymentsController"
 
