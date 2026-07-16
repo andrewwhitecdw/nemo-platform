@@ -1879,7 +1879,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ProfileFilesetResponse'
+                $ref: '#/components/schemas/SubmitProfileJobResponse'
         '422':
           description: Validation Error
           content:
@@ -1894,10 +1894,19 @@ paths:
         profiling state.
 
 
-        ``state`` is ``ready`` (a profile is available), ``running`` (a profiling
-        job is
+        ``state`` is ``ready`` (a profile is available), ``running`` (a job is in
+        flight),
 
-        in flight), or ``absent`` (never profiled).'
+        ``failed`` (the last job errored or was cancelled and no profile exists),
+        or ``absent``
+
+        (never profiled). A stored profile short-circuits to ``ready`` without querying
+        the Jobs
+
+        service, so a re-profile running over an existing profile still reads ``ready``
+        (with the
+
+        current profile) and GET stays resilient to a Jobs-service outage.'
       operationId: get_fileset_profile_apis_files_v2_workspaces__workspace__filesets__name__profile_get
       parameters:
       - name: workspace
@@ -11762,12 +11771,16 @@ components:
           enum:
           - ready
           - running
+          - failed
           - absent
           title: State
-          description: ready (a profile exists) | running (a job is in flight) | absent.
+          description: ready (a profile exists) | running (a job is in flight) | failed
+            (the last job errored or was cancelled and no profile exists) | absent
+            (never profiled).
         job_name:
           title: Job Name
-          description: Name of the in-flight profiling job, when running.
+          description: 'Name of the profiling job behind the state: the in-flight
+            job when running, the failed job when failed.'
           type: string
         profile:
           allOf:
@@ -16771,42 +16784,6 @@ components:
       type: object
       title: PrivateAIDetectionOptions
       description: Configuration options for Private AI.
-    ProfileFilesetResponse:
-      properties:
-        job_name:
-          type: string
-          title: Job Name
-          description: Name of the submitted profiling job.
-        job_id:
-          type: string
-          title: Job Id
-          description: ID of the submitted profiling job.
-        status:
-          title: Status
-          description: Status of the job at submission time.
-          type: string
-        workspace:
-          type: string
-          title: Workspace
-          description: Workspace of the profiled fileset.
-        fileset:
-          type: string
-          title: Fileset
-          description: Name of the profiled fileset.
-        reused:
-          type: boolean
-          title: Reused
-          description: True if an already-running profiling job was returned instead
-            of submitting a new one.
-          default: false
-      type: object
-      required:
-      - job_name
-      - job_id
-      - workspace
-      - fileset
-      title: ProfileFilesetResponse
-      description: Response for a submitted fileset-profiling job.
     Project:
       properties:
         id:
@@ -18528,6 +18505,42 @@ components:
           type: array
       title: StringFilter
       type: object
+    SubmitProfileJobResponse:
+      properties:
+        job_name:
+          type: string
+          title: Job Name
+          description: Name of the submitted profiling job.
+        job_id:
+          type: string
+          title: Job Id
+          description: ID of the submitted profiling job.
+        status:
+          title: Status
+          description: Status of the job at submission time.
+          type: string
+        workspace:
+          type: string
+          title: Workspace
+          description: Workspace of the profiled fileset.
+        fileset:
+          type: string
+          title: Fileset
+          description: Name of the profiled fileset.
+        reused:
+          type: boolean
+          title: Reused
+          description: True if an already-running profiling job was returned instead
+            of submitting a new one.
+          default: false
+      type: object
+      required:
+      - job_name
+      - job_id
+      - workspace
+      - fileset
+      title: SubmitProfileJobResponse
+      description: Response for a submitted fileset-profiling job.
     SubprocessExecutionProvider:
       properties:
         provider:
