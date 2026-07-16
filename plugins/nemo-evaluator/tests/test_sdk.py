@@ -362,7 +362,7 @@ def test_sync_resource_rejects_non_object_plugin_status() -> None:
 def test_sync_resource_does_not_expose_backend_methods() -> None:
     resource = Evaluator(cast(NeMoPlatform, _SyncPlatform()))
 
-    for method_name in ("create", "run_local", "evaluate", "evaluate_benchmark", "execution_mode"):
+    for method_name in ("create", "run_local", "evaluate_metric", "evaluate_benchmark", "evaluate_tasks", "execution_mode"):
         assert not hasattr(resource, method_name)
 
 
@@ -662,7 +662,7 @@ class TestEvaluatorRun:
         platform = _SyncPlatform()
         resource = Evaluator(cast(NeMoPlatform, platform))
         expected = EvaluationResult(row_scores=[], aggregate_scores=AggregatedMetricResult(scores=[]))
-        evaluate = mocker.patch.object(resource._executor, "evaluate", return_value=expected)
+        evaluate = mocker.patch.object(resource._executor, "evaluate_metric", return_value=expected)
         metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
         dataset = [{"expected": "a", "output": "a"}]
 
@@ -689,7 +689,7 @@ class TestEvaluatorRun:
         platform = _SyncPlatform()
         resource = Evaluator(cast(NeMoPlatform, platform))
         expected = EvaluationResult(row_scores=[], aggregate_scores=AggregatedMetricResult(scores=[]))
-        evaluate = mocker.patch.object(resource._executor, "evaluate", return_value=expected)
+        evaluate = mocker.patch.object(resource._executor, "evaluate_metric", return_value=expected)
         metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
         dataset = FilesetRef(root="default/helpsteer2")
 
@@ -711,7 +711,7 @@ class TestEvaluatorRun:
         platform = _SyncPlatform()
         resource = Evaluator(cast(NeMoPlatform, platform))
         expected = EvaluationResult(row_scores=[], aggregate_scores=AggregatedMetricResult(scores=[]))
-        local_evaluate = mocker.patch.object(resource._executor, "evaluate", return_value=expected)
+        local_evaluate = mocker.patch.object(resource._executor, "evaluate_metric", return_value=expected)
         remote_evaluate = mocker.patch.object(resource._executor, "evaluate_remote")
         metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
         dataset = [{"expected": "a", "output": "a"}]
@@ -742,7 +742,7 @@ def test_sync_executor_evaluate_runs_local_job_with_packaged_input(
     metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
     dataset = [{"expected": "a", "output": "a"}]
 
-    result = executor.evaluate(
+    result = executor.evaluate_metric(
         metric=metric,
         dataset=dataset,
         params=RunConfig(parallelism=2),
@@ -769,7 +769,7 @@ def test_sync_executor_evaluate_encodes_fileset_ref_before_local_job(
     metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
     dataset = FilesetRef(root="default/helpsteer2#validation/*.jsonl")
 
-    result = executor.evaluate(
+    result = executor.evaluate_metric(
         metric=metric,
         dataset=dataset,
     )
@@ -895,7 +895,7 @@ async def test_async_resource_rejects_non_object_plugin_status() -> None:
 def test_async_resource_does_not_expose_backend_methods() -> None:
     resource = AsyncEvaluator(cast(AsyncNeMoPlatform, _AsyncPlatform()))
 
-    for method_name in ("create", "run_local", "evaluate", "evaluate_benchmark", "execution_mode"):
+    for method_name in ("create", "run_local", "evaluate_metric", "evaluate_benchmark", "evaluate_tasks", "execution_mode"):
         assert not hasattr(resource, method_name)
 
 
@@ -1159,7 +1159,7 @@ class TestAsyncEvaluatorRun:
         platform = _AsyncPlatform()
         resource = AsyncEvaluator(cast(AsyncNeMoPlatform, platform))
         expected = EvaluationResult(row_scores=[], aggregate_scores=AggregatedMetricResult(scores=[]))
-        evaluate = mocker.patch.object(resource._executor, "evaluate", new=AsyncMock(return_value=expected))
+        evaluate = mocker.patch.object(resource._executor, "evaluate_metric", new=AsyncMock(return_value=expected))
         metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
         dataset = [{"expected": "a", "output": "a"}]
 
@@ -1187,7 +1187,7 @@ class TestAsyncEvaluatorRun:
         platform = _AsyncPlatform()
         resource = AsyncEvaluator(cast(AsyncNeMoPlatform, platform))
         expected = EvaluationResult(row_scores=[], aggregate_scores=AggregatedMetricResult(scores=[]))
-        evaluate = mocker.patch.object(resource._executor, "evaluate", new=AsyncMock(return_value=expected))
+        evaluate = mocker.patch.object(resource._executor, "evaluate_metric", new=AsyncMock(return_value=expected))
         metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
         dataset = FilesetRef(root="default/helpsteer2")
 
@@ -1210,7 +1210,7 @@ class TestAsyncEvaluatorRun:
         platform = _AsyncPlatform()
         resource = AsyncEvaluator(cast(AsyncNeMoPlatform, platform))
         expected = EvaluationResult(row_scores=[], aggregate_scores=AggregatedMetricResult(scores=[]))
-        local_evaluate = mocker.patch.object(resource._executor, "evaluate", new=AsyncMock(return_value=expected))
+        local_evaluate = mocker.patch.object(resource._executor, "evaluate_metric", new=AsyncMock(return_value=expected))
         remote_evaluate = mocker.patch.object(resource._executor, "evaluate_remote", new=AsyncMock())
         metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
         dataset = [{"expected": "a", "output": "a"}]
@@ -1271,7 +1271,7 @@ async def test_async_executor_evaluate_runs_local_job_with_packaged_input(
     metric = ExactMatchMetric(reference="{{item.expected}}", candidate="{{item.output}}")
     dataset = [{"expected": "a", "output": "a"}]
 
-    result = await executor.evaluate(
+    result = await executor.evaluate_metric(
         metric=metric,
         dataset=dataset,
         params=RunConfig(parallelism=2),

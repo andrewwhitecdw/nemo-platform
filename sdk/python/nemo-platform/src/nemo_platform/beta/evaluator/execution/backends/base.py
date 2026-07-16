@@ -9,6 +9,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, Protocol
 
+from nemo_platform.beta.evaluator.agent_eval.results import AgentEvalResult
+from nemo_platform.beta.evaluator.agent_eval.tasks import AgentEvalRunConfig, AgentEvalTask
+from nemo_platform.beta.evaluator.agent_eval.trials import AgentEvalTarget, AgentEvalTrial
 from nemo_platform.beta.evaluator.inference import PostprocessResponse, PreprocessRequest
 from nemo_platform.beta.evaluator.metrics.protocol import Metric
 from nemo_platform.beta.evaluator.values import (
@@ -27,7 +30,7 @@ BackendParams = RunConfig | RunConfigOnline | RunConfigOnlineModel
 
 
 class EvaluationBackend(Protocol):
-    async def evaluate(
+    async def evaluate_metric(
         self,
         *,
         metric: Metric,
@@ -89,9 +92,30 @@ class EvaluationBackend(Protocol):
         """
         ...
 
+    async def evaluate_tasks(
+        self,
+        *,
+        tasks: Sequence[AgentEvalTask],
+        trials: Sequence[AgentEvalTrial] | None = None,
+        target: AgentEvalTarget | None = None,
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult:
+        """Run a task-driven (agent) evaluation and return the completed result.
+
+        Args:
+            tasks: Tasks to evaluate; each task carries its own metrics.
+            trials: Precomputed trials to score. Mutually exclusive with ``target``.
+            target: Target used to generate trials online. Mutually exclusive with ``trials``.
+            config: Optional run configuration (parallelism, output, prompt template).
+
+        Returns:
+            The completed agent-evaluation result.
+        """
+        ...
+
 
 class SyncEvaluationBackend(Protocol):
-    def evaluate(
+    def evaluate_metric(
         self,
         *,
         metric: Metric,
@@ -150,5 +174,26 @@ class SyncEvaluationBackend(Protocol):
 
         Returns:
             The completed multi-metric result.
+        """
+        ...
+
+    def evaluate_tasks(
+        self,
+        *,
+        tasks: Sequence[AgentEvalTask],
+        trials: Sequence[AgentEvalTrial] | None = None,
+        target: AgentEvalTarget | None = None,
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult:
+        """Run a task-driven (agent) evaluation and return the completed result.
+
+        Args:
+            tasks: Tasks to evaluate; each task carries its own metrics.
+            trials: Precomputed trials to score. Mutually exclusive with ``target``.
+            target: Target used to generate trials online. Mutually exclusive with ``trials``.
+            config: Optional run configuration (parallelism, output, prompt template).
+
+        Returns:
+            The completed agent-evaluation result.
         """
         ...

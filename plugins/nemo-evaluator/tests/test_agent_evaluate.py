@@ -93,7 +93,7 @@ class _FakeEvaluator:
         self.received_target: AgentEvalTarget | None = None
         self.received_config: AgentEvalRunConfig | None = None
 
-    def run_sync(
+    def run_task_eval_sync(
         self,
         *,
         tasks: Sequence[AgentEvalTask],
@@ -292,9 +292,7 @@ def test_build_evaluator_forwards_identity_headers_to_platform_routed_target(
     sdk = _sdk_with_identity(sdk_cls)
     target = _model_target("http://platform/apis/inference-gateway/v2/workspaces/default/model/m/-/v1/chat/completions")
 
-    evaluator = AgentEvalJob._build_evaluator(sdk, target)
-
-    assert evaluator.default_headers == {
+    assert AgentEvalJob._identity_headers(sdk, target) == {
         "X-NMP-Principal-Id": "service:evaluator",
         "X-NMP-Principal-On-Behalf-Of": "user-1",
         "X-NMP-Principal-On-Behalf-Of-Email": "user@corp.test",
@@ -312,18 +310,18 @@ def test_build_evaluator_sends_no_identity_to_third_party_target(
     sdk = _sdk_with_identity(sdk_cls)
     target = _model_target("https://api.openai.com/v1/chat/completions")
 
-    assert AgentEvalJob._build_evaluator(sdk, target).default_headers is None
+    assert AgentEvalJob._identity_headers(sdk, target) == {}
 
 
 def test_build_evaluator_runner_target_forwards_no_headers() -> None:
     # A runner (Codex CLI) has no platform HTTP endpoint, so there's no identity to forward.
     sdk = _sdk_with_identity(NeMoPlatform)
-    assert AgentEvalJob._build_evaluator(sdk, CodexRunnerTarget(model="gpt-5.5")).default_headers is None
+    assert AgentEvalJob._identity_headers(sdk, CodexRunnerTarget(model="gpt-5.5")) == {}
 
 
 def test_build_evaluator_without_platform_forwards_no_headers() -> None:
     target = _model_target("http://platform/apis/inference-gateway/v2/workspaces/default/model/m/-/v1/chat/completions")
-    assert AgentEvalJob._build_evaluator(None, target).default_headers is None
+    assert AgentEvalJob._identity_headers(None, target) == {}
 
 
 def test_input_spec_accepts_stored_metric_reference() -> None:

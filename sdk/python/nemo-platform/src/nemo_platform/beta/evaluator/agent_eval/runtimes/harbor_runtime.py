@@ -667,10 +667,11 @@ async def run_harbor_eval(
     """Run a Harbor dataset natively and score it — the minimal-plumbing entry point.
 
     Loads the taskset from ``dataset_path``, runs Harbor via ``config``, and scores
-    through :class:`AgentEvaluator`. Tasks are scored by :class:`HarborRewardMetric`
-    unless ``metrics`` overrides them. Returns the scored :class:`AgentEvalResult`.
+    through :class:`~nemo_platform.beta.evaluator.execution.evaluator.Evaluator`. Tasks are scored by
+    :class:`HarborRewardMetric` unless ``metrics`` overrides them. Returns the scored
+    :class:`AgentEvalResult`.
     """
-    from nemo_platform.beta.evaluator.agent_eval.evaluator import AgentEvaluator
+    from nemo_platform.beta.evaluator.execution.evaluator import Evaluator
 
     dataset_path = Path(dataset_path)
     tasks = HarborTasksetLoader(dataset_path).load().tasks
@@ -681,7 +682,7 @@ async def run_harbor_eval(
         tasks = [task.model_copy(update={"metrics": list(metrics)}) for task in tasks]
 
     runner = HarborAgentTaskRunner(config=config, task_names=task_names)
-    return await AgentEvaluator().run(
+    return await Evaluator().run_task_eval(
         tasks=tasks,
         target=runner,
         config=run_config or AgentEvalRunConfig(write_dashboard=False),

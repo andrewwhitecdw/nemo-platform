@@ -6,16 +6,20 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, TypeAlias, cast
 
 import httpx
-from nemo_evaluator.api.schemas import MetricInline
+from nemo_evaluator.api.schemas import MetadataItem, MetricInline, TaskInputs
 from nemo_evaluator.filesets import FilesetRef
+from nemo_evaluator.jobs.agent_evaluate import AgentEvalJob
+from nemo_evaluator.jobs.agent_spec import AgentEvalInputSpec, AgentEvalTaskInput, AgentTarget, ModelTarget, Target
 from nemo_evaluator.jobs.evaluate import EvaluateInputSpec, EvaluateJob, EvaluateSpec, TargetSpec
 from nemo_evaluator.resolvers import PlatformModelResolver
 from nemo_evaluator.sdk import http_utils
-from nemo_evaluator.sdk.fs_utils import EvaluatorLocalRunResult, local_result_path
+from nemo_evaluator.sdk.fs_utils import EvaluatorLocalRunResult, local_artifact_path, local_result_path
 from nemo_evaluator.sdk.job_resources import (
     AsyncEvaluatorJobResource,
     EvaluatorJob,
@@ -30,13 +34,19 @@ from nemo_evaluator.shared.metric_bundles.bundles import (
     bundle_metric,
 )
 from nemo_evaluator.shared.metric_bundles.defaults import resolve_default_metric_bundle_packager
+from nemo_evaluator_sdk.agent_eval.results import AgentEvalResult, AgentEvalSummary
+from nemo_evaluator_sdk.agent_eval.scores import AgentEvalTaskScore
+from nemo_evaluator_sdk.agent_eval.tasks import AgentEvalRunConfig, AgentEvalTask
+from nemo_evaluator_sdk.agent_eval.trials import AgentEvalTarget, AgentEvalTrial
 from nemo_evaluator_sdk.datasets.loader import prepare_dataset_rows
 from nemo_evaluator_sdk.execution.config import resolve_params
 from nemo_evaluator_sdk.execution.metric_execution import run_sync
 from nemo_evaluator_sdk.execution.utils import is_metric, is_metric_sequence
+from nemo_evaluator_sdk.inference import PostprocessResponse, PreprocessRequest
 from nemo_evaluator_sdk.metrics.protocol import Metric
 from nemo_evaluator_sdk.values import (
     Agent,
+    AgentBase,
     FieldMapping,
     Model,
     ModelRef,
@@ -181,6 +191,118 @@ async def _resolve_async_local_spec(
     )
 
 
+def _reject_local_hooks(
+    preprocess_hooks: tuple[PreprocessRequest, ...] | None,
+    postprocess_hooks: tuple[PostprocessResponse, ...] | None,
+) -> None:
+    """Reject local Python hooks: the plugin backend runs out-of-process and can't execute them."""
+    if preprocess_hooks or postprocess_hooks:
+        raise NotImplementedError(
+            "The evaluator plugin backend runs metrics out-of-process and cannot execute local "
+            "preprocess/postprocess hooks; use Evaluator() (the in-process LocalBackend) for hook-based runs."
+        )
+
+
+def _agent_eval_target_to_spec(target: AgentEvalTarget | None, config: AgentEvalRunConfig | None) -> Target | None:
+    """Convert a runtime agent-eval target (+ its run config) into a serializable wire ``Target``.
+
+    ``Model``/``Agent`` endpoints map to ``ModelTarget``/``AgentTarget`` (folding the run config's
+    prompt template and inference params into the target spec, as the wire contract expects). A live
+    ``AgentTaskRunner`` cannot be serialized for a plugin job and is rejected.
+    """
+    if target is None:
+        return None
+    params = config.params if config is not None else None
+    prompt_template = config.prompt_template if config is not None else None
+    if isinstance(target, Model):
+        return ModelTarget(
+            model=target,
+            prompt_template=prompt_template,
+            params=params if isinstance(params, RunConfigOnlineModel) else None,
+        )
+    if isinstance(target, AgentBase):
+        return AgentTarget(agent=cast(Agent, target), params=params if isinstance(params, RunConfigOnline) else None)
+    raise TypeError(
+        "The evaluator plugin backend supports Model and Agent agent-eval targets. A live "
+        "AgentTaskRunner (e.g. a Codex/Fabric runtime) cannot be serialized for a plugin job; run it "
+        "locally with Evaluator()/LocalBackend, or submit a CodexRunnerTarget/FabricRunnerTarget."
+    )
+
+
+def _agent_task_to_input(task: AgentEvalTask, *, metric_bundle_packager: MetricBundlePackager) -> AgentEvalTaskInput:
+    """Convert a runtime ``AgentEvalTask`` (live metrics) into the submitter-facing wire DTO.
+
+    The inverse of :func:`nemo_evaluator.jobs.agent_evaluate._to_runtime_task`. Live metrics are
+    bundled inline; only the wire-recognized input fields survive (the wire ``TaskInputs`` schema is
+    narrower than the runtime input mapping).
+    """
+    bundles = bundle_metrics_for_spec(task.metrics, metric_bundle_packager=metric_bundle_packager)
+    recognized_inputs = {key: value for key, value in task.inputs.items() if key in TaskInputs.model_fields}
+    return AgentEvalTaskInput(
+        id=task.id,
+        intent=task.intent,
+        inputs=TaskInputs.model_validate(recognized_inputs),
+        reference=task.reference,
+        metrics=[MetricInline.model_validate_json(bundle.model_dump_json()) for bundle in bundles],
+        views=task.views,
+        metadata=[MetadataItem(key=key, value=str(value)) for key, value in task.metadata.items()],
+    )
+
+
+def _build_agent_eval_input_spec(
+    *,
+    tasks: Sequence[AgentEvalTask],
+    target: AgentEvalTarget | None,
+    trials: Sequence[AgentEvalTrial] | None,
+    config: AgentEvalRunConfig | None,
+    metric_bundle_packager: MetricBundlePackager,
+) -> AgentEvalInputSpec:
+    """Build the agent-eval plugin input spec from runtime tasks/target/trials/config."""
+    return AgentEvalInputSpec(
+        tasks=[_agent_task_to_input(task, metric_bundle_packager=metric_bundle_packager) for task in tasks],
+        target=_agent_eval_target_to_spec(target, config),
+        trials=list(trials) if trials is not None else None,
+        max_concurrent_tasks=config.parallelism if config is not None else 4,
+        fail_fast=config.fail_fast if config is not None else False,
+        benchmark=config.benchmark if config is not None else {},
+    )
+
+
+def _all_task_metrics(tasks: Sequence[AgentEvalTask]) -> list[Metric]:
+    """Flatten every task's metrics (used to select a default metric-bundle packager)."""
+    return [metric for task in tasks for metric in task.metrics]
+
+
+def _read_jsonl(path: Path) -> list[str]:
+    """Read the non-empty lines of a JSONL bundle file."""
+    return [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def _load_agent_eval_result(payload: EvaluatorLocalRunResult, *, tasks: Sequence[AgentEvalTask]) -> AgentEvalResult:
+    """Reconstruct an ``AgentEvalResult`` from a completed local agent-eval bundle.
+
+    Trials/scores/summary/benchmark are read back from the persisted bundle; the caller's original
+    ``tasks`` are reused for the result (the bundle serializes tasks with type-only metric descriptors
+    that do not round-trip to live ``Metric`` objects).
+    """
+    if payload.status != "completed" or payload.artifact is None:
+        raise RuntimeError(f"local agent-eval job finished with status {payload.status!r}")
+    bundle_dir = local_artifact_path(payload.artifact)
+    trials = [AgentEvalTrial.model_validate_json(line) for line in _read_jsonl(bundle_dir / "trials.jsonl")]
+    scores = [AgentEvalTaskScore.model_validate_json(line) for line in _read_jsonl(bundle_dir / "scores.jsonl")]
+    summary = AgentEvalSummary.model_validate_json((bundle_dir / "summary.json").read_text(encoding="utf-8"))
+    benchmark = json.loads((bundle_dir / "benchmark.json").read_text(encoding="utf-8"))
+    run_manifest = json.loads((bundle_dir / "run.json").read_text(encoding="utf-8"))
+    return AgentEvalResult(
+        run_id=run_manifest["run_id"],
+        tasks=list(tasks),
+        trials=trials,
+        scores=scores,
+        summary=summary,
+        benchmark=benchmark,
+    )
+
+
 class _SyncEvaluatorPluginExecutor:
     """Sync evaluator plugin executor used by the sync SDK resource."""
 
@@ -288,7 +410,7 @@ class _SyncEvaluatorPluginExecutor:
 
         return job.get_result(aggregate_fields=aggregate_fields)
 
-    def evaluate(
+    def evaluate_metric(
         self,
         *,
         metric: Metric,
@@ -298,8 +420,15 @@ class _SyncEvaluatorPluginExecutor:
         field_mapping: FieldMapping | None = None,
         prompt_template: str | dict[str, Any] | None = None,
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: tuple[PreprocessRequest, ...] | None = None,
+        postprocess_hooks: tuple[PostprocessResponse, ...] | None = None,
     ) -> EvaluationResult:
-        """Evaluate one metric through local plugin job execution."""
+        """Evaluate one metric through local plugin job execution.
+
+        Implements the SDK's ``SyncEvaluationBackend`` protocol so this executor can be injected
+        into ``Evaluator`` (see :meth:`Evaluator.as_backend`). Local Python hooks are rejected.
+        """
+        _reject_local_hooks(preprocess_hooks, postprocess_hooks)
         normalized_params = resolve_params(params, target)
         spec = _build_evaluate_spec(
             metrics=metric,
@@ -360,8 +489,14 @@ class _SyncEvaluatorPluginExecutor:
         field_mapping: FieldMapping | None = None,
         prompt_template: str | dict[str, Any] | None = None,
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: tuple[PreprocessRequest, ...] | None = None,
+        postprocess_hooks: tuple[PostprocessResponse, ...] | None = None,
     ) -> BenchmarkEvaluationResult:
-        """Evaluate multiple metrics through local plugin job execution."""
+        """Evaluate multiple metrics through local plugin job execution.
+
+        Implements the SDK's ``SyncEvaluationBackend`` protocol. Local Python hooks are rejected.
+        """
+        _reject_local_hooks(preprocess_hooks, postprocess_hooks)
         normalized_params = resolve_params(params, target)
         spec = _build_evaluate_spec(
             metrics=metrics,
@@ -381,6 +516,44 @@ class _SyncEvaluatorPluginExecutor:
         result_path = local_result_path(payload)
         result = BenchmarkEvaluationResult.model_validate_json(result_path.read_text(encoding="utf-8"))
         return filter_benchmark_result(result, aggregate_fields)
+
+    def evaluate_tasks(
+        self,
+        *,
+        tasks: Sequence[AgentEvalTask],
+        trials: Sequence[AgentEvalTrial] | None = None,
+        target: AgentEvalTarget | None = None,
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult:
+        """Run a task-driven (agent) evaluation through local plugin job execution.
+
+        Implements the SDK's ``SyncEvaluationBackend`` protocol for task-driven evaluation. Serializable
+        ``Model``/``Agent`` targets (or precomputed ``trials``) are supported; a live ``AgentTaskRunner``
+        target is rejected — run it in-process via ``Evaluator()``/``LocalBackend`` instead.
+        """
+        task_list = list(tasks)
+        spec = _build_agent_eval_input_spec(
+            tasks=task_list,
+            target=target,
+            trials=trials,
+            config=config,
+            metric_bundle_packager=resolve_default_metric_bundle_packager(
+                _all_task_metrics(task_list), None, allow_cloudpickle_fallback=True, action="Running"
+            ),
+        )
+        resolved_workspace = http_utils.resolve_workspace(self._platform, self._workspace, strict=True)
+        canonical_spec = run_sync(
+            lambda: AgentEvalJob.to_spec(
+                spec, workspace=resolved_workspace, entity_client=None, async_sdk=self._platform, is_local=True
+            )
+        )
+        payload = NemoJobScheduler().run_local(
+            AgentEvalJob,
+            canonical_spec.model_dump(mode="json"),
+            workspace=resolved_workspace,
+            sdk=self._platform,
+        )
+        return _load_agent_eval_result(EvaluatorLocalRunResult.model_validate(payload), tasks=task_list)
 
 
 class _AsyncEvaluatorPluginExecutor:
@@ -523,7 +696,7 @@ class _AsyncEvaluatorPluginExecutor:
 
         return await job.get_result(aggregate_fields=aggregate_fields)
 
-    async def evaluate(
+    async def evaluate_metric(
         self,
         *,
         metric: Metric,
@@ -533,8 +706,15 @@ class _AsyncEvaluatorPluginExecutor:
         field_mapping: FieldMapping | None = None,
         prompt_template: str | dict[str, Any] | None = None,
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: tuple[PreprocessRequest, ...] | None = None,
+        postprocess_hooks: tuple[PostprocessResponse, ...] | None = None,
     ) -> EvaluationResult:
-        """Evaluate one metric through local plugin job execution."""
+        """Evaluate one metric through local plugin job execution.
+
+        Implements the SDK's ``EvaluationBackend`` protocol so this executor can be injected into
+        ``Evaluator`` (see :meth:`AsyncEvaluator.as_backend`). Local Python hooks are rejected.
+        """
+        _reject_local_hooks(preprocess_hooks, postprocess_hooks)
         normalized_params = resolve_params(params, target)
         spec = _build_evaluate_spec(
             metrics=metric,
@@ -566,8 +746,14 @@ class _AsyncEvaluatorPluginExecutor:
         field_mapping: FieldMapping | None = None,
         prompt_template: str | dict[str, Any] | None = None,
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: tuple[PreprocessRequest, ...] | None = None,
+        postprocess_hooks: tuple[PostprocessResponse, ...] | None = None,
     ) -> BenchmarkEvaluationResult:
-        """Evaluate multiple metrics through local plugin job execution."""
+        """Evaluate multiple metrics through local plugin job execution.
+
+        Implements the SDK's ``EvaluationBackend`` protocol. Local Python hooks are rejected.
+        """
+        _reject_local_hooks(preprocess_hooks, postprocess_hooks)
         normalized_params = resolve_params(params, target)
         spec = _build_evaluate_spec(
             metrics=metrics,
@@ -588,6 +774,43 @@ class _AsyncEvaluatorPluginExecutor:
         result_text = await asyncio.to_thread(result_path.read_text, encoding="utf-8")
         result = BenchmarkEvaluationResult.model_validate_json(result_text)
         return filter_benchmark_result(result, aggregate_fields)
+
+    async def evaluate_tasks(
+        self,
+        *,
+        tasks: Sequence[AgentEvalTask],
+        trials: Sequence[AgentEvalTrial] | None = None,
+        target: AgentEvalTarget | None = None,
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult:
+        """Run a task-driven (agent) evaluation through local plugin job execution.
+
+        Implements the SDK's ``EvaluationBackend`` protocol for task-driven evaluation. Serializable
+        ``Model``/``Agent`` targets (or precomputed ``trials``) are supported; a live ``AgentTaskRunner``
+        target is rejected — run it in-process via ``Evaluator()``/``LocalBackend`` instead.
+        """
+        task_list = list(tasks)
+        spec = _build_agent_eval_input_spec(
+            tasks=task_list,
+            target=target,
+            trials=trials,
+            config=config,
+            metric_bundle_packager=resolve_default_metric_bundle_packager(
+                _all_task_metrics(task_list), None, allow_cloudpickle_fallback=True, action="Running"
+            ),
+        )
+        resolved_workspace = http_utils.resolve_workspace(self._platform, self._workspace, strict=True)
+        canonical_spec = await AgentEvalJob.to_spec(
+            spec, workspace=resolved_workspace, entity_client=None, async_sdk=self._platform, is_local=True
+        )
+        payload = await asyncio.to_thread(
+            NemoJobScheduler().run_local,
+            AgentEvalJob,
+            canonical_spec.model_dump(mode="json"),
+            workspace=resolved_workspace,
+            async_sdk=self._platform,
+        )
+        return _load_agent_eval_result(EvaluatorLocalRunResult.model_validate(payload), tasks=task_list)
 
 
 def bundle_metrics_for_spec(

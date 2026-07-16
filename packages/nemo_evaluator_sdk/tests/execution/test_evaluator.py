@@ -82,7 +82,7 @@ class _FakeDirectBackend:
         self.single_calls: list[dict[str, Any]] = []
         self.multi_calls: list[dict[str, Any]] = []
 
-    async def evaluate(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
+    async def evaluate_metric(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
         self.single_calls.append({"metric": metric, **kwargs})
         return self.single_result
 
@@ -105,7 +105,7 @@ class _FakeSyncBackend:
         self.single_calls: list[dict[str, Any]] = []
         self.multi_calls: list[dict[str, Any]] = []
 
-    def evaluate(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
+    def evaluate_metric(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
         self.single_calls.append({"metric": metric, **kwargs})
         return self.single_result
 
@@ -130,9 +130,9 @@ class _LoopSensitiveSyncBackend(_FakeSyncBackend):
             return
         raise RuntimeError("sync backend ran on an active event loop")
 
-    def evaluate(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
+    def evaluate_metric(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
         self._raise_if_running_on_active_loop()
-        return super().evaluate(metric=metric, **kwargs)
+        return super().evaluate_metric(metric=metric, **kwargs)
 
     def evaluate_benchmark(
         self,
@@ -161,7 +161,7 @@ class _MissingEvaluateBackend:
 class _MixedBackend:
     """Invalid backend mixing async single-metric and sync benchmark methods."""
 
-    async def evaluate(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
+    async def evaluate_metric(self, *, metric: Metric, **kwargs: Any) -> EvaluationResult:
         """Return an empty single-metric result asynchronously."""
         del metric, kwargs
         return _empty_evaluation_result()
@@ -463,7 +463,7 @@ class TestEvaluator:
         assert call["params"] == RunConfig(parallelism=1)
 
     def test_rejects_client_with_missing_backend_method(self):
-        with pytest.raises(TypeError, match="missing: evaluate"):
+        with pytest.raises(TypeError, match="missing: evaluate_metric"):
             Evaluator(client=cast(Any, _MissingEvaluateBackend()))
 
     def test_rejects_client_with_mixed_sync_and_async_methods(self):

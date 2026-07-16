@@ -3,7 +3,8 @@
 
 """SDK-backed agent-evaluation job for the evaluator plugin.
 
-Runs :class:`AgentEvaluator` over a set of tasks against a Model/Agent endpoint
+Runs the unified :class:`~nemo_evaluator_sdk.execution.evaluator.Evaluator` (task-driven)
+over a set of tasks against a Model/Agent endpoint
 or an agent runner (e.g. Codex CLI), producing an ``AgentEvalResult`` (trials +
 per-trial scores + summary). The row-based counterpart is
 :class:`~nemo_evaluator.jobs.evaluate.EvaluateJob`.
@@ -39,13 +40,14 @@ from nemo_evaluator.jobs.agent_spec import (
 from nemo_evaluator.jobs.metric_resolution import resolve_metrics_to_inline, to_runtime_bundle
 from nemo_evaluator.jobs.result_persistence import persist_agent_eval_result
 from nemo_evaluator.shared.metric_bundles.bundles import unbundle_metric
-from nemo_evaluator_sdk.agent_eval.evaluator import AgentEvaluator
 from nemo_evaluator_sdk.agent_eval.persistence import persist_run
 from nemo_evaluator_sdk.agent_eval.results import AgentEvalResult
 from nemo_evaluator_sdk.agent_eval.runtimes.codex.runtime import CodexCliAgentRuntime
 from nemo_evaluator_sdk.agent_eval.runtimes.fabric.runtime import FabricAgentRuntime
 from nemo_evaluator_sdk.agent_eval.tasks import AgentEvalRunConfig, AgentEvalTask
 from nemo_evaluator_sdk.agent_eval.trials import AgentEvalTarget
+from nemo_evaluator_sdk.execution.backends.local.backend import LocalBackend
+from nemo_evaluator_sdk.execution.evaluator import Evaluator
 from nemo_evaluator_sdk.metrics.protocol import Metric
 from nemo_evaluator_sdk.values import RunConfigOnline, RunConfigOnlineModel
 from nemo_platform import AsyncNeMoPlatform, NeMoPlatform
@@ -201,7 +203,7 @@ class AgentEvalJob(NemoJob):
         return (target.hostname, target.port) == (base.hostname, base.port)
 
     @staticmethod
-    def _build_evaluator(platform: NeMoPlatform | AsyncNeMoPlatform | None, target: Target | None) -> AgentEvaluator:
+    def _build_evaluator(platform: NeMoPlatform | AsyncNeMoPlatform | None, target: Target | None) -> Evaluator:
         """Construct the evaluator, forwarding the job's platform identity to online inference.
 
         Online generation against a *platform-routed* Model/Agent target must act as the job's
@@ -223,15 +225,26 @@ class AgentEvalJob(NemoJob):
         forwarded (the local/internal path relies on the ``X-NMP-*`` identity headers); see
         AALGO-297 follow-ups.
         """
-        identity_headers: dict[str, str] = {}
+        identity_headers = AgentEvalJob._identity_headers(platform, target)
+        return Evaluator(LocalBackend(default_headers=identity_headers or None))
+
+    @staticmethod
+    def _identity_headers(platform: NeMoPlatform | AsyncNeMoPlatform | None, target: Target | None) -> dict[str, str]:
+        """The job's on-behalf-of identity headers to forward, gated on the target being platform-routed.
+
+        Returns the allowlisted identity headers (:data:`_FORWARDED_IDENTITY_HEADERS`) only when *target*
+        is a platform-routed Model/Agent endpoint; an empty mapping for a third-party endpoint, a runner
+        (no HTTP endpoint), or a platformless run — so the delegated identity (which includes the user's
+        email and group PII) never leaves the platform.
+        """
         url = AgentEvalJob._endpoint_url(target)
-        if platform is not None and url is not None and AgentEvalJob._is_platform_routed(url, platform):
-            identity_headers = {
-                key: value
-                for key, value in platform.default_headers.items()
-                if key in _FORWARDED_IDENTITY_HEADERS and isinstance(value, str)
-            }
-        return AgentEvaluator(default_headers=identity_headers or None)
+        if platform is None or url is None or not AgentEvalJob._is_platform_routed(url, platform):
+            return {}
+        return {
+            key: value
+            for key, value in platform.default_headers.items()
+            if key in _FORWARDED_IDENTITY_HEADERS and isinstance(value, str)
+        }
 
     @staticmethod
     def _resolve_target(
@@ -296,7 +309,7 @@ class AgentEvalJob(NemoJob):
         # `async_sdk`; forward whichever identity is present, preferring async when both are — the
         # same precedence the SDK-backed dataset resolver uses.
         evaluator = self._build_evaluator(async_sdk or sdk, spec.target)
-        result = evaluator.run_sync(tasks=tasks, trials=spec.trials, target=target, config=run_config)
+        result = evaluator.run_task_eval_sync(tasks=tasks, trials=spec.trials, target=target, config=run_config)
 
         files = self._write_result_files(result, ctx.storage.persistent)
         artifact = ctx.results.save(DEFAULT_RESULT_NAME, files.bundle_dir)

@@ -1888,7 +1888,7 @@ class TestEvaluateMetricOnline:
             side_effect=fake_generation_inference,
         )
 
-        result = await LocalBackend().evaluate(
+        result = await LocalBackend().evaluate_metric(
             metric=metric,
             dataset=[{"prompt": "What is the capital of France?"}],
             target=candidate_model,
@@ -1976,7 +1976,7 @@ class TestEvaluateMetricOnline:
             side_effect=fake_generation_inference,
         )
 
-        result = await LocalBackend().evaluate(
+        result = await LocalBackend().evaluate_metric(
             metric=metric,
             dataset=[{"prompt": "What is the capital of France?"}],
             target=candidate_model,
