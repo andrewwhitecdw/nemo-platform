@@ -20,8 +20,8 @@ const GuardrailDetailRoute = lazy(() =>
 );
 
 const GuardrailConfigTab = lazy(() =>
-  import('@studio/routes/guardrails/GuardrailDetailsTab').then((m) => ({
-    default: m.GuardrailDetailsTab,
+  import('@studio/routes/guardrails/GuardrailConfigTab').then((m) => ({
+    default: m.GuardrailConfigTab,
   }))
 );
 

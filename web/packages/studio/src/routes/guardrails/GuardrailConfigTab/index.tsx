@@ -12,7 +12,7 @@ import { useWorkspaceFromPath } from '@studio/hooks/useWorkspaceFromPath';
 import { useRequiredPathParams } from '@studio/util/hooks/useRequiredPathParams';
 import type { FC } from 'react';
 
-export const GuardrailDetailsTab: FC = () => {
+export const GuardrailConfigTab: FC = () => {
   const workspace = useWorkspaceFromPath();
   const { guardrailConfigName } = useRequiredPathParams([ROUTE_PARAMS.guardrailConfigName]);
 
@@ -23,7 +23,7 @@ export const GuardrailDetailsTab: FC = () => {
   );
 
   if (isPending) {
-    return <Loading description="Loading details..." />;
+    return <Loading description="Loading configuration..." />;
   }
   if (!config) {
     return null;

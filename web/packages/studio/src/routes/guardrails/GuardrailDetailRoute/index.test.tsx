@@ -6,8 +6,8 @@ import { ROUTES } from '@studio/constants/routes';
 import { mockGuardrailConfigs } from '@studio/mocks/handlers/guardrails';
 import { server } from '@studio/mocks/node';
 import { GuardrailChecksTab } from '@studio/routes/guardrails/GuardrailChecksTab';
+import { GuardrailConfigTab } from '@studio/routes/guardrails/GuardrailConfigTab';
 import { GuardrailDetailRoute } from '@studio/routes/guardrails/GuardrailDetailRoute';
-import { GuardrailDetailsTab } from '@studio/routes/guardrails/GuardrailDetailsTab';
 import { getGuardrailDetailRoute } from '@studio/routes/utils';
 import { XL_SELECTOR_TIMEOUT } from '@studio/tests/util/constants';
 import { renderRoute, screen } from '@studio/tests/util/render';
@@ -24,7 +24,7 @@ const routes = [
     element: <GuardrailDetailRoute />,
     children: [
       { index: true, element: <Navigate to="config" replace /> },
-      { path: ROUTES.workspace.guardrailConfig, element: <GuardrailDetailsTab /> },
+      { path: ROUTES.workspace.guardrailConfig, element: <GuardrailConfigTab /> },
       { path: ROUTES.workspace.guardrailChecks, element: <GuardrailChecksTab /> },
     ],
   },
