@@ -121,7 +121,7 @@ export const GuardrailDetailRoute: FC = () => {
             },
             {
               value: 'checks',
-              children: 'Checks',
+              children: 'Test and Validate',
               href: getGuardrailChecksRoute(workspace, guardrailConfigName),
             },
           ]}
