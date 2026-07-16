@@ -36,6 +36,7 @@ const pathParams = {
   [RP.experimentGroupName]: 'test-experiment-group',
   [RP.experimentName]: 'test-experiment',
   [RP.guardrailConfigName]: 'test-guardrail-config',
+  [RP.guardrailCheckName]: 'test-guardrail-check',
 };
 
 describe('AccessibleTitleE2E', () => {

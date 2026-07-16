@@ -20,20 +20,26 @@ import {
 } from '@studio/components/dataViews/GuardrailChecksDataView/checkMessages';
 import { getLatestRunStatus } from '@studio/components/dataViews/GuardrailChecksDataView/checkStatus';
 import { ErrorPanel } from '@studio/components/ErrorPanel';
+import { getGuardrailCheckRoute } from '@studio/routes/utils';
 import { keepPreviousData } from '@tanstack/react-query';
 import { ListChecks } from 'lucide-react';
 import { type ComponentProps, type FC, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 export interface GuardrailChecksDataViewProps {
   workspace: string;
   configId: string;
+  /** Config entity `name` (URL segment) — needed to build the check detail route. */
+  configName: string;
 }
 
 export const GuardrailChecksDataView: FC<GuardrailChecksDataViewProps> = ({
   workspace,
   configId,
+  configName,
 }) => {
   const toast = useToast();
+  const navigate = useNavigate();
   const runMutation = useRunGuardrailCheck({
     onSuccess: (result) => {
       toast.success(`Ran "${result.entity.name}" — status: ${result.run.status}`);
@@ -171,6 +177,7 @@ export const GuardrailChecksDataView: FC<GuardrailChecksDataViewProps> = ({
     <StudioDataView
       dataViewState={dataViewState}
       makeColumns={makeColumns}
+      onRowClick={(check) => navigate(getGuardrailCheckRoute(workspace, configName, check.name))}
       attributes={{
         DataViewRoot: {
           data: data?.data ?? [],
