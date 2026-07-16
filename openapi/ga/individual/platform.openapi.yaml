@@ -1849,13 +1849,16 @@ paths:
       description: 'Profile a fileset''s dataset contents.
 
 
-        Submits a background job that runs the dataset profiler over the fileset''s
+        Submits a background job that runs the dataset profiler over the fileset,
 
-        files and publishes the resulting profile as a job result artifact named
+        persists the resulting profile onto the fileset (read it via
 
-        ``profile``. Returns the submitted job so the caller can poll its status and
+        ``GET .../filesets/{name}/profile``), and publishes it as a job result
 
-        fetch the artifact when it completes.'
+        artifact. If a profiling job for this fileset is already running, that job
+        is
+
+        returned instead of submitting a duplicate.'
       operationId: profile_fileset_apis_files_v2_workspaces__workspace__filesets__name__profile_post
       parameters:
       - name: workspace
@@ -1887,14 +1890,14 @@ paths:
       tags:
       - Files
       summary: Get Fileset Profile
-      description: 'Get the stored dataset profile for a fileset.
+      description: 'Get the stored dataset profile for a fileset, with the current
+        profiling state.
 
 
-        Returns the profile computed by the most recent profiling job. Responds with
+        ``state`` is ``ready`` (a profile is available), ``running`` (a profiling
+        job is
 
-        404 if the fileset has not been profiled yet (trigger one with
-
-        ``POST .../filesets/{name}/profile``).'
+        in flight), or ``absent`` (never profiled).'
       operationId: get_fileset_profile_apis_files_v2_workspaces__workspace__filesets__name__profile_get
       parameters:
       - name: workspace
@@ -1915,7 +1918,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DatasetProfileOutput'
+                $ref: '#/components/schemas/FilesetProfileResponse'
         '422':
           description: Validation Error
           content:
@@ -9917,7 +9920,8 @@ components:
           allOf:
           - $ref: '#/components/schemas/DatasetProfileInput'
           description: Machine-computed dataset profile (structure, stats, and classification).
-            Populated by the profiler job; trigger one with POST .../filesets/{name}/profile.
+            Populated by the profiler job; read it via GET .../filesets/{name}/profile
+            (omitted from fileset list/get responses to bound payload size).
       type: object
       title: DatasetMetadataContentInput
       description: Content for dataset-type filesets.
@@ -9953,7 +9957,8 @@ components:
           allOf:
           - $ref: '#/components/schemas/DatasetProfileOutput'
           description: Machine-computed dataset profile (structure, stats, and classification).
-            Populated by the profiler job; trigger one with POST .../filesets/{name}/profile.
+            Populated by the profiler job; read it via GET .../filesets/{name}/profile
+            (omitted from fileset list/get responses to bound payload size).
       type: object
       title: DatasetMetadataContentOutput
       description: Content for dataset-type filesets.
@@ -11750,6 +11755,30 @@ components:
       required:
       - data
       title: FilesetOutputsPage
+    FilesetProfileResponse:
+      properties:
+        state:
+          type: string
+          enum:
+          - ready
+          - running
+          - absent
+          title: State
+          description: ready (a profile exists) | running (a job is in flight) | absent.
+        job_name:
+          title: Job Name
+          description: Name of the in-flight profiling job, when running.
+          type: string
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/DatasetProfileOutput'
+          description: The stored profile, present when ready.
+      type: object
+      required:
+      - state
+      title: FilesetProfileResponse
+      description: The stored dataset profile plus the status of profiling for this
+        fileset.
     FilesetPurpose:
       type: string
       enum:
@@ -16764,6 +16793,12 @@ components:
           type: string
           title: Fileset
           description: Name of the profiled fileset.
+        reused:
+          type: boolean
+          title: Reused
+          description: True if an already-running profiling job was returned instead
+            of submitting a new one.
+          default: false
       type: object
       required:
       - job_name
