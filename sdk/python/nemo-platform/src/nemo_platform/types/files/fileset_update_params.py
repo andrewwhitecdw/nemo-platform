@@ -21,7 +21,6 @@ from typing import Dict
 from typing_extensions import TypedDict
 
 from .fileset_purpose import FilesetPurpose
-from ..shared_params.fileset_metadata_param import FilesetMetadataParam
 
 __all__ = ["FilesetUpdateParams"]
 
@@ -35,7 +34,7 @@ class FilesetUpdateParams(TypedDict, total=False):
     description: str
     """The description of the fileset."""
 
-    metadata: FilesetMetadataParam
+    metadata: "FilesetMetadataParam"
     """Tagged metadata container - the key indicates the type.
 
     Example: metadata = FilesetMetadata( dataset=DatasetMetadataContent(
@@ -47,3 +46,6 @@ class FilesetUpdateParams(TypedDict, total=False):
 
     purpose: FilesetPurpose
     """The purpose of the fileset."""
+
+
+from ..shared_params.fileset_metadata_param import FilesetMetadataParam

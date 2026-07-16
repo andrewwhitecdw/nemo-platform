@@ -15,6 +15,8 @@
 
 # File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
+from __future__ import annotations
+
 from typing import Dict, Union, Optional
 
 from pydantic import Field as FieldInfo
@@ -26,6 +28,9 @@ __all__ = ["DatasetMetadataContent"]
 
 class DatasetMetadataContent(BaseModel):
     """Content for dataset-type filesets."""
+
+    profile: Optional["DatasetProfile"] = None
+    """The machine-owned dataset profile — the root of the stored contract."""
 
     schema_: Union[Dict[str, object], str, None] = FieldInfo(alias="schema", default=None)
     """
@@ -44,3 +49,6 @@ class DatasetMetadataContent(BaseModel):
 
     Each value may be inline JSON Schema or a schema_defs key.
     """
+
+
+from .dataset_profile import DatasetProfile

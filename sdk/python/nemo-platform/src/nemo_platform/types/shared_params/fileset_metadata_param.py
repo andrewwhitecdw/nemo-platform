@@ -20,7 +20,6 @@ from __future__ import annotations
 from typing_extensions import TypedDict
 
 from .model_metadata_content import ModelMetadataContent
-from .dataset_metadata_content import DatasetMetadataContent
 
 __all__ = ["FilesetMetadataParam"]
 
@@ -36,7 +35,7 @@ class FilesetMetadataParam(TypedDict, total=False):
         )
     """
 
-    dataset: DatasetMetadataContent
+    dataset: "DatasetMetadataContentParam"
     """Content for dataset-type filesets."""
 
     model: ModelMetadataContent
@@ -45,3 +44,6 @@ class FilesetMetadataParam(TypedDict, total=False):
     Contains tool calling configuration that is merged into the ModelSpec during
     checkpoint analysis.
     """
+
+
+from .dataset_metadata_content_param import DatasetMetadataContentParam

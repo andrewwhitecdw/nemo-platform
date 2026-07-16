@@ -1841,6 +1841,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /apis/files/v2/workspaces/{workspace}/filesets/{name}/profile:
+    post:
+      tags:
+      - Files
+      summary: Profile Fileset
+      description: 'Profile a fileset''s dataset contents.
+
+
+        Submits a background job that runs the dataset profiler over the fileset,
+
+        persists the resulting profile onto the fileset (read it via
+
+        ``GET .../filesets/{name}/profile``), and publishes it as a job result
+
+        artifact. If a profiling job for this fileset is already running, that job
+        is
+
+        returned instead of submitting a duplicate.'
+      operationId: profile_fileset_apis_files_v2_workspaces__workspace__filesets__name__profile_post
+      parameters:
+      - name: workspace
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Workspace
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      responses:
+        '202':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubmitProfileJobResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Files
+      summary: Get Fileset Profile
+      description: 'Get the stored dataset profile for a fileset, with the current
+        profiling state.
+
+
+        ``state`` is ``ready`` (a profile is available), ``running`` (a job is in
+        flight),
+
+        ``failed`` (the last job errored or was cancelled and no profile exists),
+        or ``absent``
+
+        (never profiled). A stored profile short-circuits to ``ready`` without querying
+        the Jobs
+
+        service, so a re-profile running over an existing profile still reads ``ready``
+        (with the
+
+        current profile) and GET stays resilient to a Jobs-service outage.'
+      operationId: get_fileset_profile_apis_files_v2_workspaces__workspace__filesets__name__profile_get
+      parameters:
+      - name: workspace
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Workspace
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Name
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FilesetProfileResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
   /apis/guardrails/v2/workspaces/{workspace}/checks:
     post:
       tags:
@@ -8570,6 +8663,29 @@ components:
       title: CapturedChatMessage
       description: A flexible message model that requires a valid role field but allows
         provider-specific fields.
+    CategoricalStats:
+      properties:
+        distinct_count:
+          type: integer
+          title: Distinct Count
+          description: 'Distinct values among scanned rows: ~=rows_scanned -> id-like;
+            a small bounded set corroborates score / category roles.'
+        values:
+          title: Values
+          description: The proven enumeration; only when the scan was exhaustive and
+            distinct_count <= 32.
+          items:
+            type: string
+          type: array
+      type: object
+      required:
+      - distinct_count
+      title: CategoricalStats
+      description: "Cardinality signals for string / int columns.\n\n``distinct_count``\
+        \ is always safe to store; the values themselves ARE row data, so they appear\n\
+        only when proven to be a small enumeration by an exhaustive scan \u2014 the\
+        \ same\nassert-only-what-was-proven rule applied everywhere the profiler would\
+        \ otherwise leak row content."
     ChatCompletionAssistantMessageParam:
       properties:
         role:
@@ -8910,6 +9026,74 @@ components:
       - policy
       title: ClavataRailOptions
       description: Configuration data for the Clavata API
+    ColumnStatsInput:
+      properties:
+        null_rate:
+          type: number
+          title: Null Rate
+          default: 0.0
+        text:
+          allOf:
+          - $ref: '#/components/schemas/TextStats'
+          description: dtype == string
+        numeric:
+          allOf:
+          - $ref: '#/components/schemas/NumericStats'
+          description: dtype in {int*, uint*, float*}
+        messages:
+          allOf:
+          - $ref: '#/components/schemas/MessageStats'
+          description: dtype == messages (list of {role, content})
+        categorical:
+          allOf:
+          - $ref: '#/components/schemas/CategoricalStats'
+          description: low observed cardinality only
+        quality:
+          allOf:
+          - $ref: '#/components/schemas/TextQuality'
+          description: 'dtype == string: corruption signals'
+      type: object
+      title: ColumnStatsInput
+      description: "Measurements for one top-level column (keyed by name in ``PartitionProfile.stats``).\n\
+        \nThe kind-specific block is populated by dtype; deep measurements fold into\
+        \ it (e.g.\n``MessageStats.content_chars``) so stats stay flat \u2014 no path\
+        \ addressing to drift against the\nschema tree. Never row values \u2014 profiles\
+        \ stay safe to display / export without leaking data \u2014\nwith one gated\
+        \ exception: ``categorical.values``, a proven small enumeration."
+    ColumnStatsOutput:
+      properties:
+        null_rate:
+          type: number
+          title: Null Rate
+          default: 0.0
+        text:
+          allOf:
+          - $ref: '#/components/schemas/TextStats'
+          description: dtype == string
+        numeric:
+          allOf:
+          - $ref: '#/components/schemas/NumericStats'
+          description: dtype in {int*, uint*, float*}
+        messages:
+          allOf:
+          - $ref: '#/components/schemas/MessageStats'
+          description: dtype == messages (list of {role, content})
+        categorical:
+          allOf:
+          - $ref: '#/components/schemas/CategoricalStats'
+          description: low observed cardinality only
+        quality:
+          allOf:
+          - $ref: '#/components/schemas/TextQuality'
+          description: 'dtype == string: corruption signals'
+      type: object
+      title: ColumnStatsOutput
+      description: "Measurements for one top-level column (keyed by name in ``PartitionProfile.stats``).\n\
+        \nThe kind-specific block is populated by dtype; deep measurements fold into\
+        \ it (e.g.\n``MessageStats.content_chars``) so stats stay flat \u2014 no path\
+        \ addressing to drift against the\nschema tree. Never row values \u2014 profiles\
+        \ stay safe to display / export without leaking data \u2014\nwith one gated\
+        \ exception: ``categorical.values``, a proven small enumeration."
     ComputeResourceSpec:
       properties:
         cpu:
@@ -9713,7 +9897,7 @@ components:
       type: object
       title: CrowdStrikeAIDRRailConfig
       description: Configuration data for the CrowdStrike AIDR API
-    DatasetMetadataContent:
+    DatasetMetadataContentInput:
       properties:
         schema:
           anyOf:
@@ -9741,9 +9925,134 @@ components:
           title: Schemas By Path
           description: Optional per-file row schemas keyed by relative path within
             the fileset. Each value may be inline JSON Schema or a schema_defs key.
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/DatasetProfileInput'
+          description: Machine-computed dataset profile (structure, stats, and classification).
+            Populated by the profiler job; read it via GET .../filesets/{name}/profile
+            (omitted from fileset list/get responses to bound payload size).
       type: object
-      title: DatasetMetadataContent
+      title: DatasetMetadataContentInput
       description: Content for dataset-type filesets.
+    DatasetMetadataContentOutput:
+      properties:
+        schema:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: string
+          title: Schema
+          description: Default row schema for files in this fileset, either inline
+            JSON Schema or a schema_defs key.
+        schema_defs:
+          additionalProperties:
+            additionalProperties: true
+            type: object
+          type: object
+          title: Schema Defs
+          description: Reusable JSON Schema definitions keyed by name for deduplicating
+            per-file dataset schemas.
+        schemas_by_path:
+          additionalProperties:
+            anyOf:
+            - additionalProperties: true
+              type: object
+            - type: string
+          type: object
+          title: Schemas By Path
+          description: Optional per-file row schemas keyed by relative path within
+            the fileset. Each value may be inline JSON Schema or a schema_defs key.
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/DatasetProfileOutput'
+          description: Machine-computed dataset profile (structure, stats, and classification).
+            Populated by the profiler job; read it via GET .../filesets/{name}/profile
+            (omitted from fileset list/get responses to bound payload size).
+      type: object
+      title: DatasetMetadataContentOutput
+      description: Content for dataset-type filesets.
+    DatasetProfileInput:
+      properties:
+        profile_schema_version:
+          type: string
+          title: Profile Schema Version
+          description: "Semver of THIS contract (e.g. \"1.0\") \u2014 gates consumer\
+            \ compatibility."
+          default: '1.0'
+        content_digest:
+          type: string
+          title: Content Digest
+          description: Digest over the stored FileRecords; staleness = mismatch.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        profiler_info:
+          additionalProperties: true
+          type: object
+          title: Profiler Info
+          description: Free-form profiler metadata (name, version, git sha, timings).
+        sampling:
+          allOf:
+          - $ref: '#/components/schemas/SamplingInfo'
+          description: How much data the profile is based on.
+        partitions:
+          items:
+            $ref: '#/components/schemas/PartitionProfileInput'
+          type: array
+          title: Partitions
+          description: Single partition in the common homogeneous case; there is no
+            fileset-level rollup.
+      type: object
+      required:
+      - content_digest
+      - created_at
+      - sampling
+      - partitions
+      title: DatasetProfileInput
+      description: "The machine-owned dataset profile \u2014 the root of the stored\
+        \ contract."
+    DatasetProfileOutput:
+      properties:
+        profile_schema_version:
+          type: string
+          title: Profile Schema Version
+          description: "Semver of THIS contract (e.g. \"1.0\") \u2014 gates consumer\
+            \ compatibility."
+          default: '1.0'
+        content_digest:
+          type: string
+          title: Content Digest
+          description: Digest over the stored FileRecords; staleness = mismatch.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        profiler_info:
+          additionalProperties: true
+          type: object
+          title: Profiler Info
+          description: Free-form profiler metadata (name, version, git sha, timings).
+        sampling:
+          allOf:
+          - $ref: '#/components/schemas/SamplingInfo'
+          description: How much data the profile is based on.
+        partitions:
+          items:
+            $ref: '#/components/schemas/PartitionProfileOutput'
+          type: array
+          title: Partitions
+          description: Single partition in the common homogeneous case; there is no
+            fileset-level rollup.
+      type: object
+      required:
+      - content_digest
+      - created_at
+      - sampling
+      - partitions
+      title: DatasetProfileOutput
+      description: "The machine-owned dataset profile \u2014 the root of the stored\
+        \ contract."
     DateRangeFilter:
       description: Filter for date ranges.
       properties:
@@ -10827,6 +11136,27 @@ components:
       required:
       - data
       title: EvaluatorResultsPage
+    Evidence:
+      properties:
+        kind:
+          type: string
+          title: Kind
+          description: column_name | column_dtype | content_probe | split_name | file_name
+            | card_metadata
+        detail:
+          type: string
+          title: Detail
+          description: Self-describing evidence, e.g. "answer matches '#### <number>'
+            in 100% of 1024 sampled rows".
+      type: object
+      required:
+      - kind
+      - detail
+      title: Evidence
+      description: "Why the profiler believes an inference.\n\nCaptured at profile\
+        \ time \u2014 the only moment it is cheap and guaranteed to match the stored\n\
+        result; once the data or the profiler version moves, a re-run explains the\
+        \ *new* snapshot, not\nthe stored one."
     ExecutedAction:
       properties:
         action_name:
@@ -11037,6 +11367,108 @@ components:
       type: object
       title: FactCheckingRailConfig
       description: Configuration data for the fact-checking rail.
+    FeatureSchemaInput:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: Column / struct-field name; "" for a list element.
+          default: ''
+        dtype:
+          type: string
+          title: Dtype
+          description: "string | bool | int8..int64 / uint8..uint64 | float16/32/64\
+            \ | struct | list | messages | image | audio | video | json | ... \u2014\
+            \ fixed-width numeric widths as the source file reports them."
+        semantic_role:
+          title: Semantic Role
+          description: "Inferred role (from the role vocabulary), valid at any depth\
+            \ of the tree; omitted when nothing was detected. The only inferred attribute\
+            \ in the structure layer \u2014 its evidence lands in PartitionClassification.evidence.\
+            \ Named `semantic_role`, not `role`, so it never collides with a message\
+            \ struct's `role` key."
+          type: string
+        fixed_length:
+          title: Fixed Length
+          description: 'dtype == list: constant observed element count (e.g. an embedding
+            vector''s 768), None when variable. Multi-dimensional shapes compose via
+            nesting.'
+          type: integer
+        fields:
+          title: Fields
+          description: 'dtype == struct: named child fields.'
+          items:
+            $ref: '#/components/schemas/FeatureSchemaInput'
+          type: array
+        items:
+          allOf:
+          - $ref: '#/components/schemas/FeatureSchemaInput'
+          description: 'dtype in {list, messages}: element schema.'
+      type: object
+      required:
+      - dtype
+      title: FeatureSchemaInput
+      description: "One node of the row schema, derived de novo from the data (there\
+        \ is no external JSON-Schema\nstore to reference). Carries the measured layout\
+        \ (name, dtype, children) plus at most one\ninferred ``semantic_role`` marker\
+        \ stacked on the same node.\n\nRecursive and fully expanded: a ``struct``\
+        \ node has child ``fields``; a ``list`` / ``messages``\nnode has an element\
+        \ ``items`` \u2014 for ``messages`` the per-message ``{role, content}`` struct\
+        \ is\nspelled out, so a vision message whose content is a list of typed parts\
+        \ shows up structurally.\nThe column-level chat summary lives in ``MessageStats``\
+        \ on the stats side. This tree is the\nclean, bridgeable schema artifact (e.g.\
+        \ to a JSON Schema or a UI columns view)."
+    FeatureSchemaOutput:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: Column / struct-field name; "" for a list element.
+          default: ''
+        dtype:
+          type: string
+          title: Dtype
+          description: "string | bool | int8..int64 / uint8..uint64 | float16/32/64\
+            \ | struct | list | messages | image | audio | video | json | ... \u2014\
+            \ fixed-width numeric widths as the source file reports them."
+        semantic_role:
+          title: Semantic Role
+          description: "Inferred role (from the role vocabulary), valid at any depth\
+            \ of the tree; omitted when nothing was detected. The only inferred attribute\
+            \ in the structure layer \u2014 its evidence lands in PartitionClassification.evidence.\
+            \ Named `semantic_role`, not `role`, so it never collides with a message\
+            \ struct's `role` key."
+          type: string
+        fixed_length:
+          title: Fixed Length
+          description: 'dtype == list: constant observed element count (e.g. an embedding
+            vector''s 768), None when variable. Multi-dimensional shapes compose via
+            nesting.'
+          type: integer
+        fields:
+          title: Fields
+          description: 'dtype == struct: named child fields.'
+          items:
+            $ref: '#/components/schemas/FeatureSchemaOutput'
+          type: array
+        items:
+          allOf:
+          - $ref: '#/components/schemas/FeatureSchemaOutput'
+          description: 'dtype in {list, messages}: element schema.'
+      type: object
+      required:
+      - dtype
+      title: FeatureSchemaOutput
+      description: "One node of the row schema, derived de novo from the data (there\
+        \ is no external JSON-Schema\nstore to reference). Carries the measured layout\
+        \ (name, dtype, children) plus at most one\ninferred ``semantic_role`` marker\
+        \ stacked on the same node.\n\nRecursive and fully expanded: a ``struct``\
+        \ node has child ``fields``; a ``list`` / ``messages``\nnode has an element\
+        \ ``items`` \u2014 for ``messages`` the per-message ``{role, content}`` struct\
+        \ is\nspelled out, so a vision message whose content is a list of typed parts\
+        \ shows up structurally.\nThe column-level chat summary lives in ``MessageStats``\
+        \ on the stats side. This tree is the\nclean, bridgeable schema artifact (e.g.\
+        \ to a JSON Schema or a UI columns view)."
     FeedbackAnnotation:
       properties:
         annotation_id:
@@ -11138,6 +11570,37 @@ components:
       type: object
       title: FiddlerGuardrails
       description: Configuration for Fiddler Guardrails.
+    FileRecord:
+      properties:
+        path:
+          type: string
+          title: Path
+          description: Relative path within the fileset.
+        size_bytes:
+          type: integer
+          title: Size Bytes
+        checksum:
+          title: Checksum
+          description: As the Files service reports it (e.g. "sha256:..."). None falls
+            back to a (path, size) digest, which cannot detect a same-size in-place
+            edit.
+          type: string
+        num_rows:
+          title: Num Rows
+          description: Exact only (parquet footer / exhaustive scan), else None.
+          type: integer
+      type: object
+      required:
+      - path
+      - size_bytes
+      title: FileRecord
+      description: 'One physical file, measured.
+
+
+        Stores the exact digest inputs (so a profile self-describes its ``content_digest``
+        and per-file
+
+        staleness is computable) plus what the reader learned cheaply.'
     FileStorageType:
       type: string
       enum:
@@ -11205,7 +11668,7 @@ components:
     FilesetMetadataInput:
       properties:
         dataset:
-          $ref: '#/components/schemas/DatasetMetadataContent'
+          $ref: '#/components/schemas/DatasetMetadataContentInput'
         model:
           $ref: '#/components/schemas/ModelMetadataContent'
       type: object
@@ -11216,7 +11679,7 @@ components:
     FilesetMetadataOutput:
       properties:
         dataset:
-          $ref: '#/components/schemas/DatasetMetadataContent'
+          $ref: '#/components/schemas/DatasetMetadataContentOutput'
         model:
           $ref: '#/components/schemas/ModelMetadataContent'
       type: object
@@ -11301,6 +11764,34 @@ components:
       required:
       - data
       title: FilesetOutputsPage
+    FilesetProfileResponse:
+      properties:
+        state:
+          type: string
+          enum:
+          - ready
+          - running
+          - failed
+          - absent
+          title: State
+          description: ready (a profile exists) | running (a job is in flight) | failed
+            (the last job errored or was cancelled and no profile exists) | absent
+            (never profiled).
+        job_name:
+          title: Job Name
+          description: 'Name of the profiling job behind the state: the in-flight
+            job when running, the failed job when failed.'
+          type: string
+        profile:
+          allOf:
+          - $ref: '#/components/schemas/DatasetProfileOutput'
+          description: The stored profile, present when ready.
+      type: object
+      required:
+      - state
+      title: FilesetProfileResponse
+      description: The stored dataset profile plus the status of profiling for this
+        fileset.
     FilesetPurpose:
       type: string
       enum:
@@ -13196,6 +13687,42 @@ components:
       - num_mamba_layers
       title: MambaConfig
       description: Mamba/State Space Model configuration.
+    MessageStats:
+      properties:
+        turns:
+          allOf:
+          - $ref: '#/components/schemas/Quantiles'
+          description: Per-row turn count (p99 -> packing long chats).
+        content_chars:
+          allOf:
+          - $ref: '#/components/schemas/Quantiles'
+          description: Per-row total content length -> chat sequence length.
+        roles_seen:
+          items:
+            type: string
+          type: array
+          title: Roles Seen
+          description: e.g. ["system", "user", "assistant", "tool"].
+        ends_with_assistant_rate:
+          type: number
+          title: Ends With Assistant Rate
+          description: Key signal separating an SFT target (conversation ends on an
+            assistant turn) from a prompt-only row.
+        valid_alternation_rate:
+          type: number
+          title: Valid Alternation Rate
+        has_tool_calls:
+          type: boolean
+          title: Has Tool Calls
+          default: false
+      type: object
+      required:
+      - turns
+      - content_chars
+      - ends_with_assistant_rate
+      - valid_alternation_rate
+      title: MessageStats
+      description: Measurements for a ``messages`` column (a list of ``{role, content}``).
     MessageTemplate:
       properties:
         type:
@@ -14679,6 +15206,24 @@ components:
           type: number
       title: NumericFilter
       type: object
+    NumericStats:
+      properties:
+        min:
+          type: number
+          title: Min
+        max:
+          type: number
+          title: Max
+        mean:
+          type: number
+          title: Mean
+      type: object
+      required:
+      - min
+      - max
+      - mean
+      title: NumericStats
+      description: Measurements for a numeric column.
     OIDCDiscoveryResponse:
       properties:
         issuer:
@@ -14888,6 +15433,180 @@ components:
       - recipe
       title: PangeaRailOptions
       description: Configuration data for the Pangea AI Guard API
+    PartitionClassificationInput:
+      properties:
+        modality:
+          type: string
+          title: Modality
+          description: text | image_text | audio_text | ...
+          default: text
+        dataset_type:
+          type: string
+          title: Dataset Type
+          description: Dataset-type vocabulary (prompt_completion, preference_pair,
+            ...).
+        format:
+          title: Format
+          description: standard | conversational | mixed
+          type: string
+        prompt_form:
+          title: Prompt Form
+          description: explicit | implicit | n/a
+          type: string
+        verifiability:
+          allOf:
+          - $ref: '#/components/schemas/Verifiability'
+          description: Present only when a verification target was found; keeps its
+            own coverage-scoped evidence.
+        evidence:
+          items:
+            $ref: '#/components/schemas/Evidence'
+          type: array
+          title: Evidence
+          description: 'Why the type / roles / axes were assigned: one flat list,
+            detail strings self-describe what they support. A profile-time snapshot;
+            unrecoverable once the data or profiler version move.'
+      type: object
+      required:
+      - dataset_type
+      title: PartitionClassificationInput
+      description: "What the data *is*, described objectively \u2014 the stored basis\
+        \ a downstream reader uses to decide\nwhich tasks the dataset can train.\n\
+        \nHolds the partition-level findings only: column-level semantics are the\
+        \ ``semantic_role`` markers\non the feature nodes they describe, but the evidence\
+        \ for *why* they were assigned is recorded here."
+    PartitionClassificationOutput:
+      properties:
+        modality:
+          type: string
+          title: Modality
+          description: text | image_text | audio_text | ...
+          default: text
+        dataset_type:
+          type: string
+          title: Dataset Type
+          description: Dataset-type vocabulary (prompt_completion, preference_pair,
+            ...).
+        format:
+          title: Format
+          description: standard | conversational | mixed
+          type: string
+        prompt_form:
+          title: Prompt Form
+          description: explicit | implicit | n/a
+          type: string
+        verifiability:
+          allOf:
+          - $ref: '#/components/schemas/Verifiability'
+          description: Present only when a verification target was found; keeps its
+            own coverage-scoped evidence.
+        evidence:
+          items:
+            $ref: '#/components/schemas/Evidence'
+          type: array
+          title: Evidence
+          description: 'Why the type / roles / axes were assigned: one flat list,
+            detail strings self-describe what they support. A profile-time snapshot;
+            unrecoverable once the data or profiler version move.'
+      type: object
+      required:
+      - dataset_type
+      title: PartitionClassificationOutput
+      description: "What the data *is*, described objectively \u2014 the stored basis\
+        \ a downstream reader uses to decide\nwhich tasks the dataset can train.\n\
+        \nHolds the partition-level findings only: column-level semantics are the\
+        \ ``semantic_role`` markers\non the feature nodes they describe, but the evidence\
+        \ for *why* they were assigned is recorded here."
+    PartitionProfileInput:
+      properties:
+        name:
+          type: string
+          title: Name
+          default: default
+        file_format:
+          type: string
+          title: File Format
+          description: jsonl | parquet | csv | arrow
+        splits:
+          items:
+            $ref: '#/components/schemas/SplitProfile'
+          type: array
+          title: Splits
+          description: card-declared > path-inferred > single 'default' split.
+        features:
+          items:
+            $ref: '#/components/schemas/FeatureSchemaInput'
+          type: array
+          title: Features
+          description: 'The row schema: measured layout plus inferred role markers,
+            derived de novo (nested).'
+        stats:
+          additionalProperties:
+            $ref: '#/components/schemas/ColumnStatsInput'
+          type: object
+          title: Stats
+          description: Top-level column name -> measurements; sparse (a column with
+            nothing worth measuring is omitted); keys are a subset of the top-level
+            `features` names.
+        classification:
+          $ref: '#/components/schemas/PartitionClassificationInput'
+      type: object
+      required:
+      - file_format
+      - splits
+      - features
+      - classification
+      title: PartitionProfileInput
+      description: "A file-group sharing one row schema, one top-level directory,\
+        \ and one split-name variant\n(roughly an HF config); named after the directory\
+        \ / variant, else \"default\".\n\nFile membership and row counts live on ``splits``\
+        \ \u2014 every file lands in exactly one split, so\npartition-level files\
+        \ / num_examples would be derivable duplication."
+    PartitionProfileOutput:
+      properties:
+        name:
+          type: string
+          title: Name
+          default: default
+        file_format:
+          type: string
+          title: File Format
+          description: jsonl | parquet | csv | arrow
+        splits:
+          items:
+            $ref: '#/components/schemas/SplitProfile'
+          type: array
+          title: Splits
+          description: card-declared > path-inferred > single 'default' split.
+        features:
+          items:
+            $ref: '#/components/schemas/FeatureSchemaOutput'
+          type: array
+          title: Features
+          description: 'The row schema: measured layout plus inferred role markers,
+            derived de novo (nested).'
+        stats:
+          additionalProperties:
+            $ref: '#/components/schemas/ColumnStatsOutput'
+          type: object
+          title: Stats
+          description: Top-level column name -> measurements; sparse (a column with
+            nothing worth measuring is omitted); keys are a subset of the top-level
+            `features` names.
+        classification:
+          $ref: '#/components/schemas/PartitionClassificationOutput'
+      type: object
+      required:
+      - file_format
+      - splits
+      - features
+      - classification
+      title: PartitionProfileOutput
+      description: "A file-group sharing one row schema, one top-level directory,\
+        \ and one split-name variant\n(roughly an HF config); named after the directory\
+        \ / variant, else \"default\".\n\nFile membership and row counts live on ``splits``\
+        \ \u2014 every file lands in exactly one split, so\npartition-level files\
+        \ / num_examples would be derivable duplication."
     PatronusEvaluateApiParams:
       properties:
         success_strategy:
@@ -15004,7 +15723,7 @@ components:
       - source
       - -source
       title: PlatformJobListSortField
-      description: 'Sort fields for the job *list* endpoint.'
+      description: Sort fields for the job *list* endpoint.
     PlatformJobListTaskResponse:
       properties:
         data:
@@ -16393,6 +17112,29 @@ components:
       required:
       - data
       title: PromptsPage
+    Quantiles:
+      properties:
+        p50:
+          type: integer
+          title: P50
+        p95:
+          type: integer
+          title: P95
+        p99:
+          type: integer
+          title: P99
+        max:
+          type: integer
+          title: Max
+      type: object
+      required:
+      - p50
+      - p95
+      - p99
+      - max
+      title: Quantiles
+      description: A per-row distribution summary. p99 = long-tail sequence-length
+        signal; max = hard cap.
     RailStatus:
       properties:
         status:
@@ -17180,6 +17922,57 @@ components:
       required:
       - bucket
       title: S3StorageConfig
+    SamplingInfo:
+      properties:
+        exhaustive:
+          type: boolean
+          title: Exhaustive
+          description: True => every row of every file was parsed.
+        strategy:
+          type: string
+          title: Strategy
+          description: full | stratified_probes | random. Kept explicit alongside
+            `exhaustive` because, with an open strategy vocabulary, consumers can't
+            derive exhaustiveness from the strategy name alone.
+        rows_scanned:
+          type: integer
+          title: Rows Scanned
+          description: Total rows actually parsed across all files.
+        rows_total:
+          title: Rows Total
+          description: Exact when cheaply known (parquet footer, exhaustive scan).
+          type: integer
+        files_scanned:
+          type: integer
+          title: Files Scanned
+          description: Every file should be probed (head-sampling a subset of files
+            hides late columns / schema drift); < the fileset's file count only when
+            scale forces file-level sampling.
+        per_file_row_cap:
+          title: Per File Row Cap
+          description: Cap that bounded per-file reads, if any.
+          type: integer
+        seed:
+          title: Seed
+          description: RNG seed used for row selection, for reproducibility.
+          type: integer
+      type: object
+      required:
+      - exhaustive
+      - strategy
+      - rows_scanned
+      - files_scanned
+      title: SamplingInfo
+      description: 'How much of the data the profile is based on.
+
+
+        Consumers read ``exhaustive`` to decide whether stats are proven facts or
+        estimates (e.g. only an
+
+        exhaustive profile can assert enum / required in a bridged JSON Schema, or
+        that verifiability
+
+        coverage is truly 1.0).'
     SecretRef:
       type: string
       pattern: ^[a-z0-9_-]+(/[a-z0-9_-]+)?$
@@ -17617,6 +18410,43 @@ components:
       required:
       - data
       title: SpansPage
+    SplitProfile:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: 'The on-disk name: train | test | train_prefs | ...'
+        canonical:
+          title: Canonical
+          description: 'Normalized concept: train | validation | test; None when nothing
+            matches. E.g. train_prefs -> train, with the variant''s intent kept in
+            `name`.'
+          type: string
+        files:
+          items:
+            $ref: '#/components/schemas/FileRecord'
+          type: array
+          title: Files
+        num_examples:
+          title: Num Examples
+          description: Exact when exhaustive / from parquet footers, else estimated.
+          type: integer
+      type: object
+      required:
+      - name
+      - files
+      title: SplitProfile
+      description: "A split within a partition.\n\nResolution precedence (declared\
+        \ structure beats inference):\n\n1. HF card front-matter when the fileset\
+        \ ships a README \u2014 ``configs[].data_files`` maps splits to\n   file globs\
+        \ explicitly;\n2. best-effort inference from file paths (train/test/validation\
+        \ markers, sharded layouts like\n   ``data/train-00000-of-00003.parquet``);\
+        \ path markers are matched against canonical names and\n   common aliases\
+        \ (val/valid/dev -> validation), the normalized concept lands in ``canonical``,\
+        \ and\n   the split keeps its on-disk ``name``;\n3. otherwise leave it alone:\
+        \ a single \"default\" split holding all files.\n\nA split encoded as a *data\
+        \ column* (a value inside each row rather than a file grouping) is not\nresolved\
+        \ here; such files profile as a single split."
     StatusEnum:
       type: string
       enum:
@@ -17675,6 +18505,42 @@ components:
           type: array
       title: StringFilter
       type: object
+    SubmitProfileJobResponse:
+      properties:
+        job_name:
+          type: string
+          title: Job Name
+          description: Name of the submitted profiling job.
+        job_id:
+          type: string
+          title: Job Id
+          description: ID of the submitted profiling job.
+        status:
+          title: Status
+          description: Status of the job at submission time.
+          type: string
+        workspace:
+          type: string
+          title: Workspace
+          description: Workspace of the profiled fileset.
+        fileset:
+          type: string
+          title: Fileset
+          description: Name of the profiled fileset.
+        reused:
+          type: boolean
+          title: Reused
+          description: True if an already-running profiling job was returned instead
+            of submitting a new one.
+          default: false
+      type: object
+      required:
+      - job_name
+      - job_id
+      - workspace
+      - fileset
+      title: SubmitProfileJobResponse
+      description: Response for a submitted fileset-profiling job.
     SubprocessExecutionProvider:
       properties:
         provider:
@@ -17835,6 +18701,41 @@ components:
       - task
       title: TaskPrompt
       description: Configuration for prompts that will be used for a specific task.
+    TextQuality:
+      properties:
+        whitespace_ratio:
+          type: number
+          title: Whitespace Ratio
+          description: Padding / bad scraping.
+        non_ascii_ratio:
+          type: number
+          title: Non Ascii Ratio
+          description: Encoding / non-Latin signal.
+        repetition_score:
+          type: number
+          title: Repetition Score
+          description: Degenerate repeated-substring loops.
+      type: object
+      required:
+      - whitespace_ratio
+      - non_ascii_ratio
+      - repetition_score
+      title: TextQuality
+      description: 'Cheap, single-pass corruption signals for a text column. Flags
+        training-wrecking data, not
+
+        toxicity / PII.'
+    TextStats:
+      properties:
+        chars:
+          allOf:
+          - $ref: '#/components/schemas/Quantiles'
+          description: Per-row character-length distribution.
+      type: object
+      required:
+      - chars
+      title: TextStats
+      description: Measurements for a ``string`` column.
     ToolCallConfig:
       properties:
         tool_call_parser:
@@ -18622,6 +19523,28 @@ components:
       - msg
       - type
       title: ValidationError
+    Verifiability:
+      properties:
+        method:
+          type: string
+          title: Method
+          description: extractable_final_answer | ground_truth_column | constraint
+            | test_cases
+        coverage:
+          title: Coverage
+          description: Fraction of sampled rows with a usable verification target.
+          type: number
+        evidence:
+          items:
+            $ref: '#/components/schemas/Evidence'
+          type: array
+          title: Evidence
+      type: object
+      required:
+      - method
+      title: Verifiability
+      description: A found verification target. Present only when one exists; absence
+        *is* the claim (not verifiable).
     VirtualModel:
       properties:
         name:

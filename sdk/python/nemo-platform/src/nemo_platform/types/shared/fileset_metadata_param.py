@@ -15,11 +15,12 @@
 
 # File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
+from __future__ import annotations
+
 from typing import Optional
 
 from ..._models import BaseModel
 from .model_metadata_content import ModelMetadataContent
-from .dataset_metadata_content import DatasetMetadataContent
 
 __all__ = ["FilesetMetadataParam"]
 
@@ -35,7 +36,7 @@ class FilesetMetadataParam(BaseModel):
         )
     """
 
-    dataset: Optional[DatasetMetadataContent] = None
+    dataset: Optional["DatasetMetadataContentParam"] = None
     """Content for dataset-type filesets."""
 
     model: Optional[ModelMetadataContent] = None
@@ -44,3 +45,6 @@ class FilesetMetadataParam(BaseModel):
     Contains tool calling configuration that is merged into the ModelSpec during
     checkpoint analysis.
     """
+
+
+from .dataset_metadata_content_param import DatasetMetadataContentParam

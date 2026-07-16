@@ -15,6 +15,8 @@
 
 # File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
+from __future__ import annotations
+
 from typing import Dict, Union
 from typing_extensions import TypeAlias
 
@@ -23,7 +25,6 @@ from .fileset_purpose import FilesetPurpose
 from .s3_storage_config import S3StorageConfig
 from .ngc_storage_config import NGCStorageConfig
 from .local_storage_config import LocalStorageConfig
-from ..shared.fileset_metadata import FilesetMetadata
 from .huggingface_storage_config import HuggingfaceStorageConfig
 
 __all__ = ["Fileset", "Storage"]
@@ -42,7 +43,7 @@ class Fileset(BaseModel):
 
     description: str
 
-    metadata: FilesetMetadata
+    metadata: "FilesetMetadata"
     """Tagged metadata container - the key indicates the type.
 
     Example: metadata = FilesetMetadata( dataset=DatasetMetadataContent(
@@ -60,3 +61,6 @@ class Fileset(BaseModel):
     updated_at: str
 
     workspace: str
+
+
+from ..shared.fileset_metadata import FilesetMetadata

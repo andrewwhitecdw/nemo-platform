@@ -60,6 +60,7 @@ if TYPE_CHECKING:
         secrets,
         adapters,
         entities,
+        filesets,
         projects,
         guardrail,
         inference,
@@ -75,6 +76,7 @@ if TYPE_CHECKING:
     from .resources.secrets.secrets import SecretsResource, AsyncSecretsResource
     from .resources.adapters.adapters import AdaptersResource, AsyncAdaptersResource
     from .resources.entities.entities import EntitiesResource, AsyncEntitiesResource
+    from .resources.filesets.filesets import FilesetsResource, AsyncFilesetsResource
     from .resources.projects.projects import ProjectsResource, AsyncProjectsResource
     from .resources.guardrail.guardrail import GuardrailResource, AsyncGuardrailResource
     from .resources.inference.inference import InferenceResource, AsyncInferenceResource
@@ -303,6 +305,12 @@ class NeMoPlatform(SyncAPIClient):
         from .resources.evaluations import EvaluationsResource
 
         return EvaluationsResource(self)
+
+    @cached_property
+    def filesets(self) -> FilesetsResource:
+        from .resources.filesets import FilesetsResource
+
+        return FilesetsResource(self)
 
     @cached_property
     def with_raw_response(self) -> NeMoPlatformWithRawResponse:
@@ -663,6 +671,12 @@ class AsyncNeMoPlatform(AsyncAPIClient):
         return AsyncEvaluationsResource(self)
 
     @cached_property
+    def filesets(self) -> AsyncFilesetsResource:
+        from .resources.filesets import AsyncFilesetsResource
+
+        return AsyncFilesetsResource(self)
+
+    @cached_property
     def with_raw_response(self) -> AsyncNeMoPlatformWithRawResponse:
         return AsyncNeMoPlatformWithRawResponse(self)
 
@@ -883,6 +897,12 @@ class NeMoPlatformWithRawResponse:
 
         return EvaluationsResourceWithRawResponse(self._client.evaluations)
 
+    @cached_property
+    def filesets(self) -> filesets.FilesetsResourceWithRawResponse:
+        from .resources.filesets import FilesetsResourceWithRawResponse
+
+        return FilesetsResourceWithRawResponse(self._client.filesets)
+
 
 class AsyncNeMoPlatformWithRawResponse:
     _client: AsyncNeMoPlatform
@@ -973,6 +993,12 @@ class AsyncNeMoPlatformWithRawResponse:
         from .resources.evaluations import AsyncEvaluationsResourceWithRawResponse
 
         return AsyncEvaluationsResourceWithRawResponse(self._client.evaluations)
+
+    @cached_property
+    def filesets(self) -> filesets.AsyncFilesetsResourceWithRawResponse:
+        from .resources.filesets import AsyncFilesetsResourceWithRawResponse
+
+        return AsyncFilesetsResourceWithRawResponse(self._client.filesets)
 
 
 class NeMoPlatformWithStreamedResponse:
@@ -1065,6 +1091,12 @@ class NeMoPlatformWithStreamedResponse:
 
         return EvaluationsResourceWithStreamingResponse(self._client.evaluations)
 
+    @cached_property
+    def filesets(self) -> filesets.FilesetsResourceWithStreamingResponse:
+        from .resources.filesets import FilesetsResourceWithStreamingResponse
+
+        return FilesetsResourceWithStreamingResponse(self._client.filesets)
+
 
 class AsyncNeMoPlatformWithStreamedResponse:
     _client: AsyncNeMoPlatform
@@ -1155,6 +1187,12 @@ class AsyncNeMoPlatformWithStreamedResponse:
         from .resources.evaluations import AsyncEvaluationsResourceWithStreamingResponse
 
         return AsyncEvaluationsResourceWithStreamingResponse(self._client.evaluations)
+
+    @cached_property
+    def filesets(self) -> filesets.AsyncFilesetsResourceWithStreamingResponse:
+        from .resources.filesets import AsyncFilesetsResourceWithStreamingResponse
+
+        return AsyncFilesetsResourceWithStreamingResponse(self._client.filesets)
 
 
 Client = NeMoPlatform

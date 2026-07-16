@@ -739,10 +739,42 @@ resources:
       # FilesetMetadata`` imports downstream (models service tests).
       fileset_metadata: FilesetMetadataOutput
       fileset_metadata_param: FilesetMetadataInput
-      dataset_metadata_content: DatasetMetadataContent
       tool_calling_metadata_content: ToolCallingMetadataContent
       backend_format: BackendFormat
       finetuning_type: FinetuningType
+      # DatasetMetadataContent and the dataset-profile models it nests hang off the shared
+      # FilesetMetadata above. Their Output variants auto-promote to $shared (the profile GET
+      # response references them from a second resource), but the Input variants are used only
+      # by the files PATCH body, so sync-models would otherwise pin them under `files` —
+      # producing a shared -> files back-edge and a circular import at package load:
+      #   shared_params/fileset_metadata -> files/dataset_metadata_content_param
+      #     -> files/__init__ -> files/column_stats_param (partially initialized)
+      # Pin both variants in $shared so every profile model lives in shared(_params) and the
+      # imports stay intra-package (shared -> shared) and acyclic.
+      dataset_metadata_content: DatasetMetadataContentOutput
+      dataset_metadata_content_param: DatasetMetadataContentInput
+      dataset_profile: DatasetProfileOutput
+      dataset_profile_param: DatasetProfileInput
+      column_stats: ColumnStatsOutput
+      column_stats_param: ColumnStatsInput
+      feature_schema: FeatureSchemaOutput
+      feature_schema_param: FeatureSchemaInput
+      partition_classification: PartitionClassificationOutput
+      partition_classification_param: PartitionClassificationInput
+      partition_profile: PartitionProfileOutput
+      partition_profile_param: PartitionProfileInput
+      # Leaf stats/value types nested under DatasetProfile (single variant each).
+      categorical_stats: CategoricalStats
+      numeric_stats: NumericStats
+      message_stats: MessageStats
+      text_stats: TextStats
+      text_quality: TextQuality
+      quantiles: Quantiles
+      sampling_info: SamplingInfo
+      split_profile: SplitProfile
+      evidence: Evidence
+      verifiability: Verifiability
+      file_record: FileRecord
   iam:
     standalone_api: true
     subresources:
@@ -939,3 +971,11 @@ resources:
           evaluation_session_responses_page: EvaluationSessionResponsesPage
         methods:
           list: get /apis/intake/v2/workspaces/{workspace}/evaluations/{name}/sessions
+  filesets:
+    standalone_api: true
+    models:
+      fileset_profile_response: FilesetProfileResponse
+      submit_profile_job_response: SubmitProfileJobResponse
+    methods:
+      profile: post /apis/files/v2/workspaces/{workspace}/filesets/{name}/profile
+      get_profile: get /apis/files/v2/workspaces/{workspace}/filesets/{name}/profile

@@ -15,31 +15,33 @@
 
 # File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
-from __future__ import annotations
+from typing import Optional
 
-from typing import Dict, Union
-from typing_extensions import TypedDict
+from ..._models import BaseModel
 
-__all__ = ["DatasetMetadataContent"]
+__all__ = ["SubmitProfileJobResponse"]
 
 
-class DatasetMetadataContent(TypedDict, total=False):
-    """Content for dataset-type filesets."""
+class SubmitProfileJobResponse(BaseModel):
+    """Response for a submitted fileset-profiling job."""
 
-    schema: Union[Dict[str, object], str]
+    fileset: str
+    """Name of the profiled fileset."""
+
+    job_id: str
+    """ID of the submitted profiling job."""
+
+    job_name: str
+    """Name of the submitted profiling job."""
+
+    workspace: str
+    """Workspace of the profiled fileset."""
+
+    reused: Optional[bool] = None
     """
-    Default row schema for files in this fileset, either inline JSON Schema or a
-    schema_defs key.
+    True if an already-running profiling job was returned instead of submitting a
+    new one.
     """
 
-    schema_defs: Dict[str, Dict[str, object]]
-    """
-    Reusable JSON Schema definitions keyed by name for deduplicating per-file
-    dataset schemas.
-    """
-
-    schemas_by_path: Dict[str, Union[Dict[str, object], str]]
-    """Optional per-file row schemas keyed by relative path within the fileset.
-
-    Each value may be inline JSON Schema or a schema_defs key.
-    """
+    status: Optional[str] = None
+    """Status of the job at submission time."""

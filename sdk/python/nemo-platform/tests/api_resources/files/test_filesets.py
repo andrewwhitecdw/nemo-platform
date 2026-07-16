@@ -56,6 +56,118 @@ class TestFilesets:
             description="description",
             metadata={
                 "dataset": {
+                    "profile": {
+                        "content_digest": "content_digest",
+                        "created_at": parse_datetime("2019-12-27T18:11:19.117Z"),
+                        "partitions": [
+                            {
+                                "classification": {
+                                    "dataset_type": "dataset_type",
+                                    "evidence": [
+                                        {
+                                            "detail": "detail",
+                                            "kind": "kind",
+                                        }
+                                    ],
+                                    "format": "format",
+                                    "modality": "modality",
+                                    "prompt_form": "prompt_form",
+                                    "verifiability": {
+                                        "method": "method",
+                                        "coverage": 0,
+                                        "evidence": [
+                                            {
+                                                "detail": "detail",
+                                                "kind": "kind",
+                                            }
+                                        ],
+                                    },
+                                },
+                                "features": [
+                                    {
+                                        "dtype": "dtype",
+                                        "fields": [],
+                                        "fixed_length": 0,
+                                        "name": "name",
+                                        "semantic_role": "semantic_role",
+                                    }
+                                ],
+                                "file_format": "file_format",
+                                "splits": [
+                                    {
+                                        "files": [
+                                            {
+                                                "path": "path",
+                                                "size_bytes": 0,
+                                                "checksum": "checksum",
+                                                "num_rows": 0,
+                                            }
+                                        ],
+                                        "name": "name",
+                                        "canonical": "canonical",
+                                        "num_examples": 0,
+                                    }
+                                ],
+                                "name": "name",
+                                "stats": {
+                                    "foo": {
+                                        "categorical": {
+                                            "distinct_count": 0,
+                                            "values": ["string"],
+                                        },
+                                        "messages": {
+                                            "content_chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "ends_with_assistant_rate": 0,
+                                            "turns": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "valid_alternation_rate": 0,
+                                            "has_tool_calls": True,
+                                            "roles_seen": ["string"],
+                                        },
+                                        "null_rate": 0,
+                                        "numeric": {
+                                            "max": 0,
+                                            "mean": 0,
+                                            "min": 0,
+                                        },
+                                        "quality": {
+                                            "non_ascii_ratio": 0,
+                                            "repetition_score": 0,
+                                            "whitespace_ratio": 0,
+                                        },
+                                        "text": {
+                                            "chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            }
+                                        },
+                                    }
+                                },
+                            }
+                        ],
+                        "sampling": {
+                            "exhaustive": True,
+                            "files_scanned": 0,
+                            "rows_scanned": 0,
+                            "strategy": "strategy",
+                            "per_file_row_cap": 0,
+                            "rows_total": 0,
+                            "seed": 0,
+                        },
+                        "profile_schema_version": "profile_schema_version",
+                        "profiler_info": {"foo": "bar"},
+                    },
                     "schema": {"foo": "bar"},
                     "schema_defs": {"foo": {"foo": "bar"}},
                     "schemas_by_path": {"foo": {"foo": "bar"}},
@@ -188,6 +300,118 @@ class TestFilesets:
             description="description",
             metadata={
                 "dataset": {
+                    "profile": {
+                        "content_digest": "content_digest",
+                        "created_at": parse_datetime("2019-12-27T18:11:19.117Z"),
+                        "partitions": [
+                            {
+                                "classification": {
+                                    "dataset_type": "dataset_type",
+                                    "evidence": [
+                                        {
+                                            "detail": "detail",
+                                            "kind": "kind",
+                                        }
+                                    ],
+                                    "format": "format",
+                                    "modality": "modality",
+                                    "prompt_form": "prompt_form",
+                                    "verifiability": {
+                                        "method": "method",
+                                        "coverage": 0,
+                                        "evidence": [
+                                            {
+                                                "detail": "detail",
+                                                "kind": "kind",
+                                            }
+                                        ],
+                                    },
+                                },
+                                "features": [
+                                    {
+                                        "dtype": "dtype",
+                                        "fields": [],
+                                        "fixed_length": 0,
+                                        "name": "name",
+                                        "semantic_role": "semantic_role",
+                                    }
+                                ],
+                                "file_format": "file_format",
+                                "splits": [
+                                    {
+                                        "files": [
+                                            {
+                                                "path": "path",
+                                                "size_bytes": 0,
+                                                "checksum": "checksum",
+                                                "num_rows": 0,
+                                            }
+                                        ],
+                                        "name": "name",
+                                        "canonical": "canonical",
+                                        "num_examples": 0,
+                                    }
+                                ],
+                                "name": "name",
+                                "stats": {
+                                    "foo": {
+                                        "categorical": {
+                                            "distinct_count": 0,
+                                            "values": ["string"],
+                                        },
+                                        "messages": {
+                                            "content_chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "ends_with_assistant_rate": 0,
+                                            "turns": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "valid_alternation_rate": 0,
+                                            "has_tool_calls": True,
+                                            "roles_seen": ["string"],
+                                        },
+                                        "null_rate": 0,
+                                        "numeric": {
+                                            "max": 0,
+                                            "mean": 0,
+                                            "min": 0,
+                                        },
+                                        "quality": {
+                                            "non_ascii_ratio": 0,
+                                            "repetition_score": 0,
+                                            "whitespace_ratio": 0,
+                                        },
+                                        "text": {
+                                            "chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            }
+                                        },
+                                    }
+                                },
+                            }
+                        ],
+                        "sampling": {
+                            "exhaustive": True,
+                            "files_scanned": 0,
+                            "rows_scanned": 0,
+                            "strategy": "strategy",
+                            "per_file_row_cap": 0,
+                            "rows_total": 0,
+                            "seed": 0,
+                        },
+                        "profile_schema_version": "profile_schema_version",
+                        "profiler_info": {"foo": "bar"},
+                    },
                     "schema": {"foo": "bar"},
                     "schema_defs": {"foo": {"foo": "bar"}},
                     "schemas_by_path": {"foo": {"foo": "bar"}},
@@ -404,6 +628,118 @@ class TestAsyncFilesets:
             description="description",
             metadata={
                 "dataset": {
+                    "profile": {
+                        "content_digest": "content_digest",
+                        "created_at": parse_datetime("2019-12-27T18:11:19.117Z"),
+                        "partitions": [
+                            {
+                                "classification": {
+                                    "dataset_type": "dataset_type",
+                                    "evidence": [
+                                        {
+                                            "detail": "detail",
+                                            "kind": "kind",
+                                        }
+                                    ],
+                                    "format": "format",
+                                    "modality": "modality",
+                                    "prompt_form": "prompt_form",
+                                    "verifiability": {
+                                        "method": "method",
+                                        "coverage": 0,
+                                        "evidence": [
+                                            {
+                                                "detail": "detail",
+                                                "kind": "kind",
+                                            }
+                                        ],
+                                    },
+                                },
+                                "features": [
+                                    {
+                                        "dtype": "dtype",
+                                        "fields": [],
+                                        "fixed_length": 0,
+                                        "name": "name",
+                                        "semantic_role": "semantic_role",
+                                    }
+                                ],
+                                "file_format": "file_format",
+                                "splits": [
+                                    {
+                                        "files": [
+                                            {
+                                                "path": "path",
+                                                "size_bytes": 0,
+                                                "checksum": "checksum",
+                                                "num_rows": 0,
+                                            }
+                                        ],
+                                        "name": "name",
+                                        "canonical": "canonical",
+                                        "num_examples": 0,
+                                    }
+                                ],
+                                "name": "name",
+                                "stats": {
+                                    "foo": {
+                                        "categorical": {
+                                            "distinct_count": 0,
+                                            "values": ["string"],
+                                        },
+                                        "messages": {
+                                            "content_chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "ends_with_assistant_rate": 0,
+                                            "turns": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "valid_alternation_rate": 0,
+                                            "has_tool_calls": True,
+                                            "roles_seen": ["string"],
+                                        },
+                                        "null_rate": 0,
+                                        "numeric": {
+                                            "max": 0,
+                                            "mean": 0,
+                                            "min": 0,
+                                        },
+                                        "quality": {
+                                            "non_ascii_ratio": 0,
+                                            "repetition_score": 0,
+                                            "whitespace_ratio": 0,
+                                        },
+                                        "text": {
+                                            "chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            }
+                                        },
+                                    }
+                                },
+                            }
+                        ],
+                        "sampling": {
+                            "exhaustive": True,
+                            "files_scanned": 0,
+                            "rows_scanned": 0,
+                            "strategy": "strategy",
+                            "per_file_row_cap": 0,
+                            "rows_total": 0,
+                            "seed": 0,
+                        },
+                        "profile_schema_version": "profile_schema_version",
+                        "profiler_info": {"foo": "bar"},
+                    },
                     "schema": {"foo": "bar"},
                     "schema_defs": {"foo": {"foo": "bar"}},
                     "schemas_by_path": {"foo": {"foo": "bar"}},
@@ -536,6 +872,118 @@ class TestAsyncFilesets:
             description="description",
             metadata={
                 "dataset": {
+                    "profile": {
+                        "content_digest": "content_digest",
+                        "created_at": parse_datetime("2019-12-27T18:11:19.117Z"),
+                        "partitions": [
+                            {
+                                "classification": {
+                                    "dataset_type": "dataset_type",
+                                    "evidence": [
+                                        {
+                                            "detail": "detail",
+                                            "kind": "kind",
+                                        }
+                                    ],
+                                    "format": "format",
+                                    "modality": "modality",
+                                    "prompt_form": "prompt_form",
+                                    "verifiability": {
+                                        "method": "method",
+                                        "coverage": 0,
+                                        "evidence": [
+                                            {
+                                                "detail": "detail",
+                                                "kind": "kind",
+                                            }
+                                        ],
+                                    },
+                                },
+                                "features": [
+                                    {
+                                        "dtype": "dtype",
+                                        "fields": [],
+                                        "fixed_length": 0,
+                                        "name": "name",
+                                        "semantic_role": "semantic_role",
+                                    }
+                                ],
+                                "file_format": "file_format",
+                                "splits": [
+                                    {
+                                        "files": [
+                                            {
+                                                "path": "path",
+                                                "size_bytes": 0,
+                                                "checksum": "checksum",
+                                                "num_rows": 0,
+                                            }
+                                        ],
+                                        "name": "name",
+                                        "canonical": "canonical",
+                                        "num_examples": 0,
+                                    }
+                                ],
+                                "name": "name",
+                                "stats": {
+                                    "foo": {
+                                        "categorical": {
+                                            "distinct_count": 0,
+                                            "values": ["string"],
+                                        },
+                                        "messages": {
+                                            "content_chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "ends_with_assistant_rate": 0,
+                                            "turns": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            },
+                                            "valid_alternation_rate": 0,
+                                            "has_tool_calls": True,
+                                            "roles_seen": ["string"],
+                                        },
+                                        "null_rate": 0,
+                                        "numeric": {
+                                            "max": 0,
+                                            "mean": 0,
+                                            "min": 0,
+                                        },
+                                        "quality": {
+                                            "non_ascii_ratio": 0,
+                                            "repetition_score": 0,
+                                            "whitespace_ratio": 0,
+                                        },
+                                        "text": {
+                                            "chars": {
+                                                "max": 0,
+                                                "p50": 0,
+                                                "p95": 0,
+                                                "p99": 0,
+                                            }
+                                        },
+                                    }
+                                },
+                            }
+                        ],
+                        "sampling": {
+                            "exhaustive": True,
+                            "files_scanned": 0,
+                            "rows_scanned": 0,
+                            "strategy": "strategy",
+                            "per_file_row_cap": 0,
+                            "rows_total": 0,
+                            "seed": 0,
+                        },
+                        "profile_schema_version": "profile_schema_version",
+                        "profiler_info": {"foo": "bar"},
+                    },
                     "schema": {"foo": "bar"},
                     "schema_defs": {"foo": {"foo": "bar"}},
                     "schemas_by_path": {"foo": {"foo": "bar"}},

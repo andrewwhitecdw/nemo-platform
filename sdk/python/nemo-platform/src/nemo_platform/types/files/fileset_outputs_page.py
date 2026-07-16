@@ -15,9 +15,10 @@
 
 # File generated from our OpenAPI spec by Stainless. See CONTRIBUTING.md for details.
 
+from __future__ import annotations
+
 from typing import Dict, List, Optional
 
-from .fileset import Fileset
 from ..._models import BaseModel
 from ..shared.pagination_data import PaginationData
 
@@ -25,7 +26,7 @@ __all__ = ["FilesetOutputsPage"]
 
 
 class FilesetOutputsPage(BaseModel):
-    data: List[Fileset]
+    data: List["Fileset"]
 
     filter: Optional[Dict[str, object]] = None
     """Filtering information."""
@@ -35,3 +36,6 @@ class FilesetOutputsPage(BaseModel):
 
     sort: Optional[str] = None
     """The field on which the results are sorted."""
+
+
+from .fileset import Fileset

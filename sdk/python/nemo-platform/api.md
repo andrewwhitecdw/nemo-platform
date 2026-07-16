@@ -6,9 +6,19 @@ from nemo_platform.types import (
     AuthContext,
     AuthDiscoveryResponse,
     BackendFormat,
+    CategoricalStats,
+    ColumnStats,
+    ColumnStatsParam,
     DatasetMetadataContent,
+    DatasetMetadataContentParam,
+    DatasetProfile,
+    DatasetProfileParam,
     DatetimeFilter,
     DeleteResponse,
+    Evidence,
+    FeatureSchema,
+    FeatureSchemaParam,
+    FileRecord,
     FileStorageType,
     FilesetMetadata,
     FilesetMetadataParam,
@@ -18,11 +28,17 @@ from nemo_platform.types import (
     InferenceParams,
     LinearLayerSpec,
     MambaConfig,
+    MessageStats,
     MoEConfig,
     ModelMetadataContent,
     ModelSpec,
+    NumericStats,
     OidcDiscoveryResponse,
     PaginationData,
+    PartitionClassification,
+    PartitionClassificationParam,
+    PartitionProfile,
+    PartitionProfileParam,
     PlatformJobListResultResponse,
     PlatformJobLog,
     PlatformJobLogPage,
@@ -32,11 +48,17 @@ from nemo_platform.types import (
     PlatformJobStepStatusResponse,
     PlatformJobTaskStatusResponse,
     PromptData,
+    Quantiles,
+    SamplingInfo,
     SlidingWindowConfig,
+    SplitProfile,
     StringFilter,
+    TextQuality,
+    TextStats,
     ToolCallConfig,
     ToolCallingMetadataContent,
     ValidationError,
+    Verifiability,
 )
 ```
 
@@ -71,3 +93,5 @@ from nemo_platform.types import (
 # [ExperimentGroups](src/nemo_platform/resources/experiment_groups/api.md)
 
 # [Evaluations](src/nemo_platform/resources/evaluations/api.md)
+
+# [Filesets](src/nemo_platform/resources/filesets/api.md)
