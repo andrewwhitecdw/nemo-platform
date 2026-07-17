@@ -3,15 +3,23 @@
 
 # OpenShell gateway for the NeMo sandbox-deployment demo (Docker driver).
 #
-# Adapted from OpenShell's deploy/docker/docker-compose.yml. The one change of
-# note: this pins the gateway to :17670 (OpenShell's documented docker default)
-# instead of :8080, because the NeMo platform owns :8080 and running the gateway
-# there collides with it. The port is set in gateway.toml (bind_address) and the
-# published host port must match it, so host.openshell.internal:17670 routes to
-# the gateway container.
+# Adapted from OpenShell's deploy/docker/docker-compose.yml, pinned to :17670
+# (OpenShell's documented docker default) instead of :8080, because the NeMo
+# platform owns :8080. Three changes beyond the port were proven necessary for
+# docker sandboxes to actually run (the stock OpenShell compose omits them):
+#   1. the port is set via the `command:` override below, because compose's
+#      `command: []` does NOT clear the image's baked `--port 8080` CLI flag;
+#   2. the port is published on all host interfaces (not 127.0.0.1-only) so
+#      sandbox containers can reach the gateway at the host bridge IP;
+#   3. gateway.toml carries JWT signing keys (docker sandboxes need them) that
+#      must be generated once first (see below).
 #
-# Bring up (cd to this directory, examples/openshell/, first):
-#   docker compose up -d
+# Bring up:
+#   # one-time JWT key generation (writes /var/lib/openshell/tls/jwt/*):
+#   docker run --rm --user 0 -v /var/lib/openshell:/var/lib/openshell \
+#     ghcr.io/nvidia/openshell/gateway:latest generate-certs \
+#     --output-dir /var/lib/openshell/tls --server-san host.openshell.internal
+#   docker compose up -d      # from this directory (examples/openshell/)
 #   openshell gateway add http://127.0.0.1:17670 --local --name docker-dev
 # Tear down:  docker compose down
 #
@@ -24,8 +32,13 @@ services:
     image: ghcr.io/nvidia/openshell/gateway:${IMAGE_TAG:-latest}
     restart: unless-stopped
 
-    # Clear the image CMD (--port 8080) so gateway.toml owns all settings.
-    command: []
+    # The image ENTRYPOINT is the gateway binary and its CMD bakes
+    # `--bind-address 0.0.0.0 --port 8080` as explicit CLI flags, which beat
+    # gateway.toml (precedence: CLI flag > env > TOML). `command: []` does NOT
+    # clear it (Compose treats [] as "no override" and uses the image CMD), so
+    # the bind must be set here as a real command override to move off :8080.
+    # Everything else stays in gateway.toml.
+    command: ["--bind-address", "0.0.0.0", "--port", "17670"]
 
     # Local-dev: run as root so the gateway can write the extracted supervisor
     # binary to /var/lib/openshell and access /var/run/docker.sock without a GID
@@ -42,10 +55,12 @@ services:
       - "host.openshell.internal:host-gateway"
 
     ports:
-      # gRPC / control-plane API (the openshell CLI and the NeMo backend dial
-      # this). The internal bind port (gateway.toml) and the published host port
-      # MUST match so host.openshell.internal:17670 routes to this container.
-      - "127.0.0.1:${OPENSHELL_PORT:-17670}:17670"
+      # gRPC / control-plane API. Published on all host interfaces (NOT
+      # 127.0.0.1-only): sandbox containers reach the gateway via
+      # host.openshell.internal, which resolves to the host's docker bridge
+      # gateway IP, so the port must be reachable there, not just on loopback.
+      # Internal bind port and published port MUST match for that routing.
+      - "${OPENSHELL_PORT:-17670}:17670"
 
     volumes:
       # Docker socket: lets the gateway create and manage sandbox containers.

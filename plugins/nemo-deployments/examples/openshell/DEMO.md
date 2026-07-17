@@ -44,11 +44,23 @@ You need three things running or available. See `SETUP.md` at the repo root for 
    Bring one up with the compose file shipped next to this runbook
    (`docker-compose.yml` + `gateway.toml` in this directory), pinned to the docker
    driver, plaintext, on `:17670`. It is adapted from OpenShell's
-   `deploy/docker/docker-compose.yml`: the gateway auto-extracts the sandbox
-   supervisor on first start (no manual step) and all settings live in
-   `gateway.toml`, so there are no shell-portability traps:
+   `deploy/docker/docker-compose.yml` (the gateway auto-extracts the sandbox
+   supervisor on first start), with three changes proven necessary here: the port
+   is set via an explicit `command` override (compose's `command: []` does NOT
+   clear the image's baked `--port 8080`), the port is published on all host
+   interfaces (so sandbox containers can reach the gateway at the bridge IP, not
+   just loopback), and `gateway.toml` carries the JWT keys docker sandboxes
+   require. Generate those keys once, then start it:
 
    ```bash
+   # one-time: generate the JWT signing keys the docker driver needs to mint
+   # sandbox tokens (writes /var/lib/openshell/tls/jwt/*). Re-run only if the
+   # /var/lib/openshell state dir is wiped.
+   docker run --rm --user 0 -v /var/lib/openshell:/var/lib/openshell \
+     ghcr.io/nvidia/openshell/gateway:latest generate-certs \
+     --output-dir /var/lib/openshell/tls \
+     --server-san 127.0.0.1 --server-san localhost --server-san host.openshell.internal
+
    docker compose -f plugins/nemo-deployments/examples/openshell/docker-compose.yml up -d
    openshell gateway add http://127.0.0.1:17670 --local --name docker-dev
    ```
@@ -64,13 +76,13 @@ You need three things running or available. See `SETUP.md` at the repo root for 
    Tear the gateway down after the demo with `docker compose -f
    plugins/nemo-deployments/examples/openshell/docker-compose.yml down`.
 
-   > The compose file is adapted from OpenShell's own (only the port changed), but
-   > this exact bring-up has not been re-proven end to end here, so run it once
-   > before recording. The one cross-platform gotcha is the sandbox reaching the
-   > platform at `host.docker.internal:8080` (Step 2's `platform_egress`): Docker
-   > Desktop (macOS/Windows) provides that alias automatically; on Linux the
-   > compose file adds it via `extra_hosts`, but confirm real egress with a
-   > successful invoke (Step 5) plus the blocked-egress proof (Step 6).
+   > Validated on this Linux box up to a live sandbox: `openshell sandbox create
+   > --from base` succeeds, its supervisor connects, and `host.docker.internal`
+   > resolves to the host (the `platform_egress` path in Step 2). The full NeMo
+   > deploy (Steps 1-6) additionally needs the platform running on the config in
+   > Step 2; run it end to end once before recording. Docker Desktop
+   > (macOS/Windows) provides `host.docker.internal` automatically; on Linux the
+   > docker driver injects it into sandboxes (confirmed here).
 
 2. **NeMo platform started with the `openshell-local` executor loaded.** The
    executor lives in `packages/nmp_platform/config/local.yaml`, which is NOT the
