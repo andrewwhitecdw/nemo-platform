@@ -84,7 +84,7 @@ class _AgentEvalEngine:
     """Run stored-trial or live-target agent evaluations.
 
     This is the internal task-evaluation engine that backs
-    :meth:`nemo_evaluator_sdk.execution.evaluator.Evaluator.run_task_eval` (via
+    :meth:`nemo_evaluator_sdk.execution.evaluator.Evaluator.run_taskset_eval` (via
     :class:`~nemo_evaluator_sdk.execution.backends.local.backend.LocalBackend`). Prefer the
     public ``Evaluator`` entrypoint; the deprecated :class:`AgentEvaluator` shim below
     delegates here through that entrypoint.
@@ -373,8 +373,8 @@ class AgentEvaluator:
 
     Task-driven (agent) evaluation is now part of the unified ``Evaluator`` entrypoint:
 
-    - ``AgentEvaluator().run(...)`` → ``Evaluator().run_task_eval(...)``
-    - ``AgentEvaluator().run_sync(...)`` → ``Evaluator().run_task_eval_sync(...)``
+    - ``AgentEvaluator().run(...)`` → ``Evaluator().run_taskset_eval(...)``
+    - ``AgentEvaluator().run_sync(...)`` → ``Evaluator().run_taskset_eval_sync(...)``
 
     The online inference transport (``inference_fn`` / ``agent_inference_fn_factory`` /
     ``client`` / ``default_headers``) now lives on ``LocalBackend``:
@@ -414,7 +414,7 @@ class AgentEvaluator:
     ) -> None:
         """Store transport settings for a deprecated agent-evaluation run."""
         warnings.warn(
-            "AgentEvaluator is deprecated; use Evaluator().run_task_eval(...) "
+            "AgentEvaluator is deprecated; use Evaluator().run_taskset_eval(...) "
             "(transport lives on LocalBackend, e.g. Evaluator(LocalBackend(inference_fn=...))).",
             DeprecationWarning,
             stacklevel=2,
@@ -432,9 +432,16 @@ class AgentEvaluator:
         # -> agent_eval.evaluator (this module).
         from nemo_evaluator_sdk.execution.backends.local.backend import LocalBackend
 
+        # ``inference_fn`` / ``agent_inference_fn_factory`` are mutually exclusive (validated in
+        # ``__init__``); branch so exactly one is passed and the LocalBackend overload resolves.
+        if self._agent_inference_fn_factory is not None:
+            return LocalBackend(
+                agent_inference_fn_factory=self._agent_inference_fn_factory,
+                client=self._client,
+                default_headers=self._default_headers,
+            )
         return LocalBackend(
             inference_fn=self._inference_fn,
-            agent_inference_fn_factory=self._agent_inference_fn_factory,
             client=self._client,
             default_headers=self._default_headers,
         )
@@ -447,11 +454,11 @@ class AgentEvaluator:
         target: AgentEvalTarget | None = None,
         config: AgentEvalRunConfig | None = None,
     ) -> AgentEvalResult:
-        """Deprecated alias for :meth:`Evaluator.run_task_eval`."""
+        """Deprecated alias for :meth:`Evaluator.run_taskset_eval`."""
         from nemo_evaluator_sdk.execution.evaluator import Evaluator
 
-        return await Evaluator(self._build_backend()).run_task_eval(
-            tasks=tasks, trials=trials, target=target, config=config
+        return await Evaluator(self._build_backend()).run_taskset_eval(  # ty: ignore[no-matching-overload]
+            taskset=tasks, trials=trials, target=target, config=config
         )
 
     def run_sync(
@@ -462,11 +469,11 @@ class AgentEvaluator:
         target: AgentEvalTarget | None = None,
         config: AgentEvalRunConfig | None = None,
     ) -> AgentEvalResult:
-        """Deprecated alias for :meth:`Evaluator.run_task_eval_sync`."""
+        """Deprecated alias for :meth:`Evaluator.run_taskset_eval_sync`."""
         from nemo_evaluator_sdk.execution.evaluator import Evaluator
 
-        return Evaluator(self._build_backend()).run_task_eval_sync(
-            tasks=tasks, trials=trials, target=target, config=config
+        return Evaluator(self._build_backend()).run_taskset_eval_sync(  # ty: ignore[no-matching-overload]
+            taskset=tasks, trials=trials, target=target, config=config
         )
 
 

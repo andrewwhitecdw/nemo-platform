@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from typing import Any, overload
+from typing import Any, cast, overload
 from urllib.parse import quote
 
 from nemo_evaluator.sdk import http_utils
@@ -218,29 +218,33 @@ class Evaluator:
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
     ) -> EvaluationResult:
         """Run one metric through the evaluator plugin executor's local execution path."""
-        return self._executor.evaluate_metric(
-            metric=metric,
-            dataset=dataset,
-            params=config,
-            target=target,
-            field_mapping=field_mapping,
-            prompt_template=prompt_template,
-            aggregate_fields=aggregate_fields,
+        # A single metric always yields a single-metric result.
+        return cast(
+            EvaluationResult,
+            self._executor.evaluate_dataset(
+                metrics=metric,
+                dataset=dataset,
+                params=config,
+                target=target,
+                field_mapping=field_mapping,
+                prompt_template=prompt_template,
+                aggregate_fields=aggregate_fields,
+            ),
         )
 
     def as_backend(self) -> SyncEvaluationBackend:
         """Return this evaluator as an injectable ``SyncEvaluationBackend``.
 
         The returned backend satisfies the SDK's synchronous evaluation-backend protocol
-        (``evaluate`` / ``evaluate_benchmark`` / ``evaluate_tasks``), so it can be injected into
+        (``evaluate_dataset`` / ``evaluate_taskset``), so it can be injected into
         :class:`nemo_evaluator_sdk.execution.evaluator.Evaluator` to run dataset-driven and
         task-driven evaluations through the platform plugin — "define once, run anywhere"::
 
             from nemo_evaluator_sdk.execution.evaluator import Evaluator
 
             evaluator = Evaluator(client.evaluator.as_backend())
-            row_result = evaluator.run_dataset_metric_eval_sync(metric, dataset=...)
-            task_result = evaluator.run_task_eval_sync(tasks=..., target=...)
+            row_result = evaluator.run_dataset_eval_sync(metric, dataset=...)
+            task_result = evaluator.run_taskset_eval_sync(taskset=..., target=...)
         """
         return self._executor
 
@@ -341,14 +345,18 @@ class AsyncEvaluator:
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
     ) -> EvaluationResult:
         """Run one metric through the evaluator plugin executor's local execution path."""
-        return await self._executor.evaluate_metric(
-            metric=metric,
-            dataset=dataset,
-            params=config,
-            target=target,
-            field_mapping=field_mapping,
-            prompt_template=prompt_template,
-            aggregate_fields=aggregate_fields,
+        # A single metric always yields a single-metric result.
+        return cast(
+            EvaluationResult,
+            await self._executor.evaluate_dataset(
+                metrics=metric,
+                dataset=dataset,
+                params=config,
+                target=target,
+                field_mapping=field_mapping,
+                prompt_template=prompt_template,
+                aggregate_fields=aggregate_fields,
+            ),
         )
 
     @overload
@@ -418,15 +426,15 @@ class AsyncEvaluator:
         """Return this evaluator as an injectable async ``EvaluationBackend``.
 
         The returned backend satisfies the SDK's async evaluation-backend protocol
-        (``evaluate`` / ``evaluate_benchmark`` / ``evaluate_tasks``), so it can be injected into
+        (``evaluate_dataset`` / ``evaluate_taskset``), so it can be injected into
         :class:`nemo_evaluator_sdk.execution.evaluator.Evaluator` to run dataset-driven and
         task-driven evaluations through the platform plugin — "define once, run anywhere"::
 
             from nemo_evaluator_sdk.execution.evaluator import Evaluator
 
             evaluator = Evaluator(client.evaluator.as_backend())
-            row_result = await evaluator.run_dataset_metric_eval(metric, dataset=...)
-            task_result = await evaluator.run_task_eval(tasks=..., target=...)
+            row_result = await evaluator.run_dataset_eval(metric, dataset=...)
+            task_result = await evaluator.run_taskset_eval(taskset=..., target=...)
         """
         return self._executor
 

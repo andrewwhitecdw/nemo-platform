@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 
-"""Tests for the plugin evaluator's task-driven backend (``evaluate_tasks`` + ``as_backend``).
+"""Tests for the plugin evaluator's task-driven backend (``evaluate_taskset`` + ``as_backend``).
 
 Proves the "single plugin backend that matches the SDK protocol" story: the executor implements
-``evaluate_tasks`` (task-driven) alongside ``evaluate``/``evaluate_benchmark`` (dataset-driven), and
+``evaluate_taskset`` (task-driven) alongside ``evaluate_dataset`` (dataset-driven), and
 is injectable into ``Evaluator`` via ``client.evaluator.as_backend()``. The conversion helpers and the
 end-to-end local run path are exercised directly.
 """
@@ -211,9 +211,8 @@ def test_as_backend_returns_protocol_compatible_executor_usable_by_evaluator() -
     resource = EvaluatorResource(cast(NeMoPlatform, _StubPlatform()))
     backend = resource.as_backend()
 
-    assert callable(backend.evaluate_metric)
-    assert callable(backend.evaluate_benchmark)
-    assert callable(backend.evaluate_tasks)
+    assert callable(backend.evaluate_dataset)
+    assert callable(backend.evaluate_taskset)
     # Injecting it into the SDK Evaluator must be accepted (validated as a sync backend).
     Evaluator(backend)
 
@@ -221,10 +220,10 @@ def test_as_backend_returns_protocol_compatible_executor_usable_by_evaluator() -
 # --- end-to-end: run tasks through the plugin's local job path --------------
 
 
-def test_evaluate_tasks_runs_offline_trials_end_to_end() -> None:
+def test_evaluate_taskset_runs_offline_trials_end_to_end() -> None:
     executor = _SyncEvaluatorPluginExecutor(platform=cast(NeMoPlatform, _StubPlatform()))
 
-    result = executor.evaluate_tasks(tasks=[_task()], trials=[_trial()])
+    result = executor.evaluate_taskset(taskset=[_task()], trials=[_trial()])
 
     assert isinstance(result, AgentEvalResult)
     assert [t.id for t in result.trials] == ["t-1"]
@@ -232,11 +231,11 @@ def test_evaluate_tasks_runs_offline_trials_end_to_end() -> None:
     assert len(result.scores) == 1
 
 
-def test_unified_evaluator_run_task_eval_through_plugin_backend() -> None:
+def test_unified_evaluator_run_taskset_eval_through_plugin_backend() -> None:
     resource = EvaluatorResource(cast(NeMoPlatform, _StubPlatform()))
     evaluator = Evaluator(resource.as_backend())
 
-    result = evaluator.run_task_eval_sync(tasks=[_task()], trials=[_trial()])
+    result = evaluator.run_taskset_eval_sync(taskset=[_task()], trials=[_trial()])
 
     assert isinstance(result, AgentEvalResult)
     assert [t.id for t in result.trials] == ["t-1"]

@@ -309,7 +309,7 @@ class AgentEvalJob(NemoJob):
         # `async_sdk`; forward whichever identity is present, preferring async when both are — the
         # same precedence the SDK-backed dataset resolver uses.
         evaluator = self._build_evaluator(async_sdk or sdk, spec.target)
-        result = evaluator.run_task_eval_sync(tasks=tasks, trials=spec.trials, target=target, config=run_config)
+        result = evaluator.run_taskset_eval_sync(taskset=tasks, trials=spec.trials, target=target, config=run_config)
 
         files = self._write_result_files(result, ctx.storage.persistent)
         artifact = ctx.results.save(DEFAULT_RESULT_NAME, files.bundle_dir)

@@ -93,15 +93,15 @@ class _FakeEvaluator:
         self.received_target: AgentEvalTarget | None = None
         self.received_config: AgentEvalRunConfig | None = None
 
-    def run_task_eval_sync(
+    def run_taskset_eval_sync(
         self,
         *,
-        tasks: Sequence[AgentEvalTask],
+        taskset: Sequence[AgentEvalTask],
         trials: Sequence[AgentEvalTrial] | None = None,
         target: AgentEvalTarget | None = None,
         config: AgentEvalRunConfig | None = None,
     ) -> AgentEvalResult:
-        self.received_tasks = list(tasks)
+        self.received_tasks = list(taskset)
         self.received_trials = list(trials) if trials is not None else None
         self.received_target = target
         self.received_config = config
@@ -112,10 +112,10 @@ class _FakeEvaluator:
                 status=AgentEvalTrialStatus.COMPLETED,
                 output=AgentOutput(output_text="4"),
             )
-            for task in tasks
+            for task in taskset
         ]
         return AgentEvalResult(
-            run_id="run-1", tasks=list(tasks), trials=generated_trials, scores=[], summary=AgentEvalSummary()
+            run_id="run-1", tasks=list(taskset), trials=generated_trials, scores=[], summary=AgentEvalSummary()
         )
 
 

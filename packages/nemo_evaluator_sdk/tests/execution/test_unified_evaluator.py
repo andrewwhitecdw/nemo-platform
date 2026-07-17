@@ -81,19 +81,16 @@ def _sentinel_result() -> AgentEvalResult:
 
 
 class _RecordingTaskBackend:
-    """Async backend exposing only ``evaluate_tasks`` to prove the injection seam."""
+    """Async backend exposing only ``evaluate_taskset`` to prove the injection seam."""
 
     def __init__(self, result: AgentEvalResult) -> None:
         self.result = result
         self.calls: list[dict[str, Any]] = []
 
-    async def evaluate_metric(self, *, metric: Any, **kwargs: Any) -> Any:  # pragma: no cover - unused
+    async def evaluate_dataset(self, *, metrics: Any, **kwargs: Any) -> Any:  # pragma: no cover - unused
         raise AssertionError("dataset path should not be exercised")
 
-    async def evaluate_benchmark(self, *, metrics: Any, **kwargs: Any) -> Any:  # pragma: no cover - unused
-        raise AssertionError("dataset path should not be exercised")
-
-    async def evaluate_tasks(self, **kwargs: Any) -> AgentEvalResult:
+    async def evaluate_taskset(self, **kwargs: Any) -> AgentEvalResult:
         self.calls.append(kwargs)
         return self.result
 
@@ -105,13 +102,10 @@ class _RecordingSyncTaskBackend:
         self.result = result
         self.calls: list[dict[str, Any]] = []
 
-    def evaluate_metric(self, *, metric: Any, **kwargs: Any) -> Any:  # pragma: no cover - unused
+    def evaluate_dataset(self, *, metrics: Any, **kwargs: Any) -> Any:  # pragma: no cover - unused
         raise AssertionError("dataset path should not be exercised")
 
-    def evaluate_benchmark(self, *, metrics: Any, **kwargs: Any) -> Any:  # pragma: no cover - unused
-        raise AssertionError("dataset path should not be exercised")
-
-    def evaluate_tasks(self, **kwargs: Any) -> AgentEvalResult:
+    def evaluate_taskset(self, **kwargs: Any) -> AgentEvalResult:
         self.calls.append(kwargs)
         return self.result
 
@@ -120,10 +114,10 @@ def test_dataset_methods_mirror_backend_operations() -> None:
     # The Evaluator exposes one dataset method per backend dataset operation, plus the
     # backward-compatible ``run`` / ``run_sync`` dispatchers.
     for name in (
-        "run_dataset_metric_eval",
-        "run_dataset_metric_eval_sync",
-        "run_dataset_benchmark_eval",
-        "run_dataset_benchmark_eval_sync",
+        "run_dataset_eval",
+        "run_dataset_eval_sync",
+        "run_taskset_eval",
+        "run_taskset_eval_sync",
         "run",
         "run_sync",
     ):
@@ -143,7 +137,7 @@ def test_run_dispatches_sequence_to_benchmark_eval() -> None:
 
 
 async def test_run_task_eval_scores_precomputed_trials() -> None:
-    result = await Evaluator().run_task_eval(tasks=[_task()], trials=[_candidate_trial()])
+    result = await Evaluator().run_taskset_eval(taskset=[_task()], trials=[_candidate_trial()])
 
     assert isinstance(result, AgentEvalResult)
     assert result.run_id
@@ -152,15 +146,15 @@ async def test_run_task_eval_scores_precomputed_trials() -> None:
 
 
 def test_run_task_eval_sync_scores_precomputed_trials() -> None:
-    result = Evaluator().run_task_eval_sync(tasks=[_task()], trials=[_candidate_trial()])
+    result = Evaluator().run_taskset_eval_sync(taskset=[_task()], trials=[_candidate_trial()])
 
     assert isinstance(result, AgentEvalResult)
     assert len(result.scores) == 1
 
 
 async def test_run_task_eval_generates_trials_from_task_runner_target() -> None:
-    result = await Evaluator().run_task_eval(
-        tasks=[_task()],
+    result = await Evaluator().run_taskset_eval(
+        taskset=[_task()],
         target=_TaskRunner(),
         config=AgentEvalRunConfig(write_dashboard=False),
     )
@@ -171,7 +165,7 @@ async def test_run_task_eval_generates_trials_from_task_runner_target() -> None:
 
 async def test_run_task_eval_rejects_trials_and_target_together() -> None:
     with pytest.raises(ValueError, match="exactly one of trials or target"):
-        await Evaluator().run_task_eval(tasks=[_task()], trials=[_candidate_trial()], target=_TaskRunner())
+        await Evaluator().run_taskset_eval(taskset=[_task()], trials=[_candidate_trial()], target=_TaskRunner())
 
 
 def test_local_backend_rejects_inference_and_factory() -> None:
@@ -186,19 +180,19 @@ async def test_run_task_eval_delegates_to_injected_async_backend() -> None:
     sentinel = _sentinel_result()
     backend = _RecordingTaskBackend(sentinel)
 
-    result = await Evaluator(backend).run_task_eval(tasks=[_task()], trials=[_candidate_trial()])
+    result = await Evaluator(backend).run_taskset_eval(taskset=[_task()], trials=[_candidate_trial()])
 
     assert result is sentinel
     assert len(backend.calls) == 1
     assert backend.calls[0]["target"] is None
-    assert [task.id for task in backend.calls[0]["tasks"]] == ["task-1"]
+    assert [task.id for task in backend.calls[0]["taskset"]] == ["task-1"]
 
 
 async def test_run_task_eval_delegates_to_injected_sync_backend() -> None:
     sentinel = _sentinel_result()
     backend = _RecordingSyncTaskBackend(sentinel)
 
-    result = await Evaluator(backend).run_task_eval(tasks=[_task()], trials=[_candidate_trial()])
+    result = await Evaluator(backend).run_taskset_eval(taskset=[_task()], trials=[_candidate_trial()])
 
     assert result is sentinel
     assert len(backend.calls) == 1

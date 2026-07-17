@@ -682,8 +682,8 @@ async def run_harbor_eval(
         tasks = [task.model_copy(update={"metrics": list(metrics)}) for task in tasks]
 
     runner = HarborAgentTaskRunner(config=config, task_names=task_names)
-    return await Evaluator().run_task_eval(
-        tasks=tasks,
+    return await Evaluator().run_taskset_eval(
+        taskset=tasks,
         target=runner,
         config=run_config or AgentEvalRunConfig(write_dashboard=False),
     )

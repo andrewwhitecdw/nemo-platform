@@ -48,27 +48,24 @@ def _validate_backend_client(client: BackendClient) -> None:
     """
     missing = [
         method_name
-        for method_name in ("evaluate_metric", "evaluate_benchmark")
+        for method_name in ("evaluate_dataset", "evaluate_taskset")
         if not callable(getattr(client, method_name, None))
     ]
     if missing:
         raise TypeError(
-            "client must provide callable evaluate_metric and evaluate_benchmark methods; "
-            f"missing: {', '.join(missing)}"
+            f"client must provide callable evaluate_dataset and evaluate_taskset methods; missing: {', '.join(missing)}"
         )
 
 
 def _is_async_backend(client: BackendClient) -> TypeGuard[EvaluationBackend]:
     """Return whether the validated backend client exposes async evaluator methods."""
-    return inspect.iscoroutinefunction(client.evaluate_metric) and inspect.iscoroutinefunction(
-        client.evaluate_benchmark
-    )
+    return inspect.iscoroutinefunction(client.evaluate_dataset) and inspect.iscoroutinefunction(client.evaluate_taskset)
 
 
 def _is_sync_backend(client: BackendClient) -> TypeGuard[SyncEvaluationBackend]:
     """Return whether the validated backend client exposes sync evaluator methods."""
-    return not inspect.iscoroutinefunction(client.evaluate_metric) and not inspect.iscoroutinefunction(
-        client.evaluate_benchmark
+    return not inspect.iscoroutinefunction(client.evaluate_dataset) and not inspect.iscoroutinefunction(
+        client.evaluate_taskset
     )
 
 
@@ -79,10 +76,10 @@ class _SyncBackendAdapter:
         """Store the sync backend to execute off the event loop."""
         self._backend = backend
 
-    async def evaluate_metric(
+    async def evaluate_dataset(
         self,
         *,
-        metric: Metric,
+        metrics: Metric | Sequence[Metric],
         dataset: DatasetInput | str | Path,
         params: BackendParams,
         target: Model | Agent | None = None,
@@ -91,37 +88,10 @@ class _SyncBackendAdapter:
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
         preprocess_hooks: tuple[inference.PreprocessRequest, ...] | None = None,
         postprocess_hooks: tuple[inference.PostprocessResponse, ...] | None = None,
-    ) -> EvaluationResult:
-        """Evaluate one metric by running the sync backend in a worker thread."""
+    ) -> EvaluationResult | BenchmarkEvaluationResult:
+        """Evaluate a dataset by running the sync backend in a worker thread."""
         return await asyncio.to_thread(
-            self._backend.evaluate_metric,
-            metric=metric,
-            dataset=dataset,
-            params=params,
-            target=target,
-            field_mapping=field_mapping,
-            prompt_template=prompt_template,
-            aggregate_fields=aggregate_fields,
-            preprocess_hooks=preprocess_hooks,
-            postprocess_hooks=postprocess_hooks,
-        )
-
-    async def evaluate_benchmark(
-        self,
-        *,
-        metrics: Sequence[Metric],
-        dataset: DatasetInput | str | Path,
-        params: BackendParams,
-        target: Model | Agent | None = None,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any] | None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: tuple[inference.PreprocessRequest, ...] | None = None,
-        postprocess_hooks: tuple[inference.PostprocessResponse, ...] | None = None,
-    ) -> BenchmarkEvaluationResult:
-        """Evaluate multiple metrics by running the sync backend in a worker thread."""
-        return await asyncio.to_thread(
-            self._backend.evaluate_benchmark,
+            self._backend.evaluate_dataset,
             metrics=metrics,
             dataset=dataset,
             params=params,
@@ -133,18 +103,18 @@ class _SyncBackendAdapter:
             postprocess_hooks=postprocess_hooks,
         )
 
-    async def evaluate_tasks(
+    async def evaluate_taskset(
         self,
         *,
-        tasks: Sequence[AgentEvalTask],
+        taskset: Sequence[AgentEvalTask],
         trials: Sequence[AgentEvalTrial] | None = None,
         target: AgentEvalTarget | None = None,
         config: AgentEvalRunConfig | None = None,
     ) -> AgentEvalResult:
         """Run a task-driven evaluation by running the sync backend in a worker thread."""
         return await asyncio.to_thread(
-            self._backend.evaluate_tasks,
-            tasks=tasks,
+            self._backend.evaluate_taskset,
+            taskset=taskset,
             trials=trials,
             target=target,
             config=config,
@@ -161,20 +131,19 @@ class Evaluator:
 
     Its methods mirror the backend protocol one-to-one:
 
-    - :meth:`run_dataset_metric_eval` (backend ``evaluate_metric``) — score a dataset with a single metric.
-    - :meth:`run_dataset_benchmark_eval` (backend ``evaluate_benchmark``) — score a dataset with a
-      sequence of metrics.
-    - :meth:`run_task_eval` (backend ``evaluate_tasks``) — score tasks (each carrying its own
-      metrics) from precomputed trials or a live target.
+    - :meth:`run_dataset_eval` (backend ``evaluate_dataset``) — score a dataset with one metric
+      (returns ``EvaluationResult``) or a sequence of metrics (returns ``BenchmarkEvaluationResult``).
+    - :meth:`run_taskset_eval` (backend ``evaluate_taskset``) — score a taskset (each task carrying
+      its own metrics) from precomputed trials or a live target.
 
-    Each has a ``_sync`` variant. ``run`` / ``run_sync`` remain as backward-compatible dispatchers
-    that pick the single- vs multi-metric dataset method by metric shape.
+    Each has a ``_sync`` variant. ``run`` / ``run_sync`` are backward-compatible aliases of
+    ``run_dataset_eval`` / ``run_dataset_eval_sync``.
 
     Examples:
         Dataset-driven evaluation:
 
         ```python
-        result = await Evaluator().run_dataset_metric_eval(
+        result = await Evaluator().run_dataset_eval(
             ExactMatchMetric(reference="{{item.reference}}"),
             dataset=[{"reference": "Paris", "output_text": "Paris"}],
         )
@@ -183,7 +152,7 @@ class Evaluator:
         Task-driven (agent) evaluation:
 
         ```python
-        result = await Evaluator().run_task_eval(tasks=tasks, target=agent_target)
+        result = await Evaluator().run_taskset_eval(taskset=tasks, target=agent_target)
         ```
     """
 
@@ -207,15 +176,15 @@ class Evaluator:
             self._backend = _SyncBackendAdapter(client)
         else:
             raise TypeError(
-                "client must implement either async evaluate_metric/evaluate_benchmark "
-                "or sync evaluate_metric/evaluate_benchmark; "
+                "client must implement either async evaluate_dataset/evaluate_taskset "
+                "or sync evaluate_dataset/evaluate_taskset; "
                 "mixed sync/async clients are not supported"
             )
 
     @overload
-    async def run_dataset_metric_eval(
+    async def run_dataset_eval(
         self,
-        metric: Metric,
+        metrics: Metric,
         dataset: DatasetInput | str | Path,
         *,
         config: RunConfig | None = None,
@@ -228,9 +197,9 @@ class Evaluator:
     ) -> EvaluationResult: ...
 
     @overload
-    async def run_dataset_metric_eval(
+    async def run_dataset_eval(
         self,
-        metric: Metric,
+        metrics: Metric,
         dataset: DatasetInput | str | Path,
         *,
         config: RunConfigOnlineModel,
@@ -243,9 +212,9 @@ class Evaluator:
     ) -> EvaluationResult: ...
 
     @overload
-    async def run_dataset_metric_eval(
+    async def run_dataset_eval(
         self,
-        metric: Metric,
+        metrics: Metric,
         dataset: DatasetInput | str | Path,
         *,
         config: RunConfigOnline,
@@ -257,9 +226,54 @@ class Evaluator:
         postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
     ) -> EvaluationResult: ...
 
-    async def run_dataset_metric_eval(
+    @overload
+    async def run_dataset_eval(
         self,
-        metric: Metric,
+        metrics: Sequence[Metric],
+        dataset: DatasetInput | str | Path,
+        *,
+        config: RunConfig | None = None,
+        target: None = None,
+        field_mapping: FieldMapping | None = None,
+        prompt_template: None = None,
+        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
+        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
+    ) -> BenchmarkEvaluationResult: ...
+
+    @overload
+    async def run_dataset_eval(
+        self,
+        metrics: Sequence[Metric],
+        dataset: DatasetInput | str | Path,
+        *,
+        config: RunConfigOnlineModel,
+        target: Model,
+        field_mapping: FieldMapping | None = None,
+        prompt_template: str | dict[str, Any] | None = None,
+        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
+        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
+    ) -> BenchmarkEvaluationResult: ...
+
+    @overload
+    async def run_dataset_eval(
+        self,
+        metrics: Sequence[Metric],
+        dataset: DatasetInput | str | Path,
+        *,
+        config: RunConfigOnline,
+        target: Agent,
+        field_mapping: FieldMapping | None = None,
+        prompt_template: str | dict[str, Any],
+        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
+        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
+    ) -> BenchmarkEvaluationResult: ...
+
+    async def run_dataset_eval(
+        self,
+        metrics: Metric | Sequence[Metric],
         dataset: DatasetInput | str | Path,
         *,
         config: RunConfig | RunConfigOnline | RunConfigOnlineModel | None = None,
@@ -269,13 +283,14 @@ class Evaluator:
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
         preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
         postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> EvaluationResult:
-        """Evaluate a single metric over a dataset and return the finished result.
+    ) -> EvaluationResult | BenchmarkEvaluationResult:
+        """Evaluate a dataset with one metric or a sequence of metrics.
 
-        Mirrors the backend ``evaluate`` operation.
+        Mirrors the backend ``evaluate_dataset`` operation: a single metric returns an
+        ``EvaluationResult``; a sequence returns a ``BenchmarkEvaluationResult``.
 
         Args:
-            metric: The metric to execute.
+            metrics: One metric or a sequence of metrics to execute.
             dataset: Inline dataset rows, a dataset file, or a dataset directory/glob path.
             config: Optional run-level execution configuration. Offline calls default to ``RunConfig``.
             target: Optional model or agent used for online generation. Omit for offline scoring.
@@ -286,13 +301,13 @@ class Evaluator:
             postprocess_hooks: Optional response postprocess hooks for online execution.
 
         Returns:
-            The completed single-metric result.
+            A single-metric or multi-metric result, matching the input metric shape.
         """
-        if not is_metric(metric):
-            raise TypeError("metric must be a Metric; pass a sequence to run_dataset_benchmark_eval")
+        if not is_metric(metrics) and not is_metric_sequence(metrics):
+            raise TypeError("metrics must be a Metric or a sequence of Metric objects")
         params = resolve_params(config, target)
-        return await self._backend.evaluate_metric(
-            metric=metric,
+        return await self._backend.evaluate_dataset(
+            metrics=metrics,
             dataset=dataset,
             params=params,
             target=target,
@@ -304,7 +319,52 @@ class Evaluator:
         )
 
     @overload
-    async def run_dataset_benchmark_eval(
+    def run_dataset_eval_sync(
+        self,
+        metrics: Metric,
+        dataset: DatasetInput | str | Path,
+        *,
+        config: RunConfig | None = None,
+        target: None = None,
+        field_mapping: FieldMapping | None = None,
+        prompt_template: None = None,
+        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
+        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
+    ) -> EvaluationResult: ...
+
+    @overload
+    def run_dataset_eval_sync(
+        self,
+        metrics: Metric,
+        dataset: DatasetInput | str | Path,
+        *,
+        config: RunConfigOnlineModel,
+        target: Model,
+        field_mapping: FieldMapping | None = None,
+        prompt_template: str | dict[str, Any] | None = None,
+        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
+        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
+    ) -> EvaluationResult: ...
+
+    @overload
+    def run_dataset_eval_sync(
+        self,
+        metrics: Metric,
+        dataset: DatasetInput | str | Path,
+        *,
+        config: RunConfigOnline,
+        target: Agent,
+        field_mapping: FieldMapping | None = None,
+        prompt_template: str | dict[str, Any],
+        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
+        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
+        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
+    ) -> EvaluationResult: ...
+
+    @overload
+    def run_dataset_eval_sync(
         self,
         metrics: Sequence[Metric],
         dataset: DatasetInput | str | Path,
@@ -319,7 +379,7 @@ class Evaluator:
     ) -> BenchmarkEvaluationResult: ...
 
     @overload
-    async def run_dataset_benchmark_eval(
+    def run_dataset_eval_sync(
         self,
         metrics: Sequence[Metric],
         dataset: DatasetInput | str | Path,
@@ -334,7 +394,7 @@ class Evaluator:
     ) -> BenchmarkEvaluationResult: ...
 
     @overload
-    async def run_dataset_benchmark_eval(
+    def run_dataset_eval_sync(
         self,
         metrics: Sequence[Metric],
         dataset: DatasetInput | str | Path,
@@ -348,9 +408,9 @@ class Evaluator:
         postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
     ) -> BenchmarkEvaluationResult: ...
 
-    async def run_dataset_benchmark_eval(
+    def run_dataset_eval_sync(
         self,
-        metrics: Sequence[Metric],
+        metrics: Metric | Sequence[Metric],
         dataset: DatasetInput | str | Path,
         *,
         config: RunConfig | RunConfigOnline | RunConfigOnlineModel | None = None,
@@ -360,174 +420,10 @@ class Evaluator:
         aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
         preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
         postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> BenchmarkEvaluationResult:
-        """Evaluate multiple metrics over a dataset and return the finished result.
-
-        Mirrors the backend ``evaluate_benchmark`` operation.
-
-        Args:
-            metrics: The metrics to execute together.
-            dataset: Inline dataset rows, a dataset file, or a dataset directory/glob path.
-            config: Optional run-level execution configuration. Offline calls default to ``RunConfig``.
-            target: Optional model or agent used for online generation. Omit for offline scoring.
-            field_mapping: Optional mapping from canonical evaluator fields to dataset columns.
-            prompt_template: Optional prompt template to use for online target generation.
-            aggregate_fields: Optional aggregate score fields to keep in the returned result.
-            preprocess_hooks: Optional request preprocess hooks for online execution.
-            postprocess_hooks: Optional response postprocess hooks for online execution.
-
-        Returns:
-            The completed multi-metric result.
-        """
-        if not is_metric_sequence(metrics):
-            raise TypeError("metrics must be a sequence of Metric; pass a single metric to run_dataset_metric_eval")
-        params = resolve_params(config, target)
-        return await self._backend.evaluate_benchmark(
-            metrics=list(metrics),
-            dataset=dataset,
-            params=params,
-            target=target,
-            field_mapping=field_mapping,
-            prompt_template=prompt_template,
-            aggregate_fields=aggregate_fields,
-            preprocess_hooks=tuple(preprocess_hooks) if preprocess_hooks is not None else None,
-            postprocess_hooks=tuple(postprocess_hooks) if postprocess_hooks is not None else None,
-        )
-
-    @overload
-    def run_dataset_metric_eval_sync(
-        self,
-        metric: Metric,
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfig | None = None,
-        target: None = None,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> EvaluationResult: ...
-
-    @overload
-    def run_dataset_metric_eval_sync(
-        self,
-        metric: Metric,
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfigOnlineModel,
-        target: Model,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any] | None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> EvaluationResult: ...
-
-    @overload
-    def run_dataset_metric_eval_sync(
-        self,
-        metric: Metric,
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfigOnline,
-        target: Agent,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any],
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> EvaluationResult: ...
-
-    def run_dataset_metric_eval_sync(
-        self,
-        metric: Metric,
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfig | RunConfigOnline | RunConfigOnlineModel | None = None,
-        target: Model | Agent | None = None,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any] | None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> EvaluationResult:
-        """Synchronous bridge for :meth:`run_dataset_metric_eval`."""
+    ) -> EvaluationResult | BenchmarkEvaluationResult:
+        """Synchronous bridge for :meth:`run_dataset_eval`."""
         return run_sync(
-            lambda: self.run_dataset_metric_eval(  # ty: ignore[no-matching-overload]
-                metric,
-                dataset,
-                config=config,
-                target=target,
-                field_mapping=field_mapping,
-                prompt_template=prompt_template,
-                aggregate_fields=aggregate_fields,
-                preprocess_hooks=preprocess_hooks,
-                postprocess_hooks=postprocess_hooks,
-            )
-        )
-
-    @overload
-    def run_dataset_benchmark_eval_sync(
-        self,
-        metrics: Sequence[Metric],
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfig | None = None,
-        target: None = None,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> BenchmarkEvaluationResult: ...
-
-    @overload
-    def run_dataset_benchmark_eval_sync(
-        self,
-        metrics: Sequence[Metric],
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfigOnlineModel,
-        target: Model,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any] | None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> BenchmarkEvaluationResult: ...
-
-    @overload
-    def run_dataset_benchmark_eval_sync(
-        self,
-        metrics: Sequence[Metric],
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfigOnline,
-        target: Agent,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any],
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> BenchmarkEvaluationResult: ...
-
-    def run_dataset_benchmark_eval_sync(
-        self,
-        metrics: Sequence[Metric],
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfig | RunConfigOnline | RunConfigOnlineModel | None = None,
-        target: Model | Agent | None = None,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any] | None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> BenchmarkEvaluationResult:
-        """Synchronous bridge for :meth:`run_dataset_benchmark_eval`."""
-        return run_sync(
-            lambda: self.run_dataset_benchmark_eval(  # ty: ignore[no-matching-overload]
+            lambda: self.run_dataset_eval(  # ty: ignore[no-matching-overload]
                 metrics,
                 dataset,
                 config=config,
@@ -540,21 +436,40 @@ class Evaluator:
             )
         )
 
-    async def run_task_eval(
+    @overload
+    async def run_taskset_eval(
         self,
         *,
-        tasks: Sequence[AgentEvalTask],
+        taskset: Sequence[AgentEvalTask],
+        target: AgentEvalTarget,
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult: ...
+
+    @overload
+    async def run_taskset_eval(
+        self,
+        *,
+        taskset: Sequence[AgentEvalTask],
+        trials: Sequence[AgentEvalTrial],
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult: ...
+
+    async def run_taskset_eval(
+        self,
+        *,
+        taskset: Sequence[AgentEvalTask],
         trials: Sequence[AgentEvalTrial] | None = None,
         target: AgentEvalTarget | None = None,
         config: AgentEvalRunConfig | None = None,
     ) -> AgentEvalResult:
-        """Evaluate tasks (agent evaluation) and return the finished result.
+        """Evaluate a taskset (agent evaluation) and return the finished result.
 
-        Each task carries its own metrics. Provide exactly one of ``trials`` (score
-        precomputed trials) or ``target`` (generate trials online before scoring).
+        Mirrors the backend ``evaluate_taskset`` operation. Each task carries its own metrics.
+        Provide exactly one of ``trials`` (score precomputed trials) or ``target`` (generate trials
+        online before scoring) — the overloads make the choice explicit.
 
         Args:
-            tasks: Tasks to evaluate.
+            taskset: Tasks to evaluate.
             trials: Precomputed trials to score. Mutually exclusive with ``target``.
             target: Target used to generate trials online. Mutually exclusive with ``trials``.
             config: Optional run configuration (parallelism, output, prompt template).
@@ -562,92 +477,42 @@ class Evaluator:
         Returns:
             The completed agent-evaluation result.
         """
-        return await self._backend.evaluate_tasks(tasks=tasks, trials=trials, target=target, config=config)
+        return await self._backend.evaluate_taskset(taskset=taskset, trials=trials, target=target, config=config)
 
-    def run_task_eval_sync(
+    @overload
+    def run_taskset_eval_sync(
         self,
         *,
-        tasks: Sequence[AgentEvalTask],
+        taskset: Sequence[AgentEvalTask],
+        target: AgentEvalTarget,
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult: ...
+
+    @overload
+    def run_taskset_eval_sync(
+        self,
+        *,
+        taskset: Sequence[AgentEvalTask],
+        trials: Sequence[AgentEvalTrial],
+        config: AgentEvalRunConfig | None = None,
+    ) -> AgentEvalResult: ...
+
+    def run_taskset_eval_sync(
+        self,
+        *,
+        taskset: Sequence[AgentEvalTask],
         trials: Sequence[AgentEvalTrial] | None = None,
         target: AgentEvalTarget | None = None,
         config: AgentEvalRunConfig | None = None,
     ) -> AgentEvalResult:
-        """Synchronous bridge for :meth:`run_task_eval`."""
-        return run_sync(lambda: self.run_task_eval(tasks=tasks, trials=trials, target=target, config=config))
-
-    async def run(
-        self,
-        metrics: Metric | Sequence[Metric],
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfig | RunConfigOnline | RunConfigOnlineModel | None = None,
-        target: Model | Agent | None = None,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any] | None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> EvaluationResult | BenchmarkEvaluationResult:
-        """Backward-compatible dataset-eval dispatcher.
-
-        Dispatches on metric shape to the backend's ``evaluate`` (single metric) or
-        ``evaluate_benchmark`` (a sequence) — the same operations behind
-        :meth:`run_dataset_metric_eval` / :meth:`run_dataset_benchmark_eval`. Prefer calling those
-        explicit methods; this wrapper is retained so existing ``Evaluator().run(...)`` callers work.
-        """
-        params = resolve_params(config, target)
-        normalized_preprocess_hooks = tuple(preprocess_hooks) if preprocess_hooks is not None else None
-        normalized_postprocess_hooks = tuple(postprocess_hooks) if postprocess_hooks is not None else None
-        if is_metric_sequence(metrics):
-            return await self._backend.evaluate_benchmark(
-                metrics=list(metrics),
-                dataset=dataset,
-                params=params,
-                target=target,
-                field_mapping=field_mapping,
-                prompt_template=prompt_template,
-                aggregate_fields=aggregate_fields,
-                preprocess_hooks=normalized_preprocess_hooks,
-                postprocess_hooks=normalized_postprocess_hooks,
-            )
-        if not is_metric(metrics):
-            raise TypeError("metrics must be a Metric or a sequence of Metric objects")
-        return await self._backend.evaluate_metric(
-            metric=metrics,
-            dataset=dataset,
-            params=params,
-            target=target,
-            field_mapping=field_mapping,
-            prompt_template=prompt_template,
-            aggregate_fields=aggregate_fields,
-            preprocess_hooks=normalized_preprocess_hooks,
-            postprocess_hooks=normalized_postprocess_hooks,
-        )
-
-    def run_sync(
-        self,
-        metrics: Metric | Sequence[Metric],
-        dataset: DatasetInput | str | Path,
-        *,
-        config: RunConfig | RunConfigOnline | RunConfigOnlineModel | None = None,
-        target: Model | Agent | None = None,
-        field_mapping: FieldMapping | None = None,
-        prompt_template: str | dict[str, Any] | None = None,
-        aggregate_fields: tuple[AggregateFieldName, ...] | None = None,
-        preprocess_hooks: Sequence[inference.PreprocessRequest] | None = None,
-        postprocess_hooks: Sequence[inference.PostprocessResponse] | None = None,
-    ) -> EvaluationResult | BenchmarkEvaluationResult:
-        """Backward-compatible synchronous dataset-eval dispatcher (see :meth:`run`)."""
+        """Synchronous bridge for :meth:`run_taskset_eval`."""
         return run_sync(
-            lambda: self.run(
-                metrics,
-                dataset,
-                config=config,
-                target=target,
-                field_mapping=field_mapping,
-                prompt_template=prompt_template,
-                aggregate_fields=aggregate_fields,
-                preprocess_hooks=preprocess_hooks,
-                postprocess_hooks=postprocess_hooks,
+            lambda: self.run_taskset_eval(  # ty: ignore[no-matching-overload]
+                taskset=taskset, trials=trials, target=target, config=config
             )
         )
+
+    # Backward-compatible aliases for the dataset path: ``run`` / ``run_sync`` are the dataset-eval
+    # methods under their historical names (they predate the dataset/taskset split).
+    run = run_dataset_eval
+    run_sync = run_dataset_eval_sync
