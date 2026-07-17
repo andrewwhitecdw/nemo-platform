@@ -1,0 +1,39 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# OpenShell gateway config for the NeMo sandbox-deployment demo (Docker driver).
+#
+# Adapted from OpenShell's deploy/docker/gateway.toml, with one deliberate
+# change: the gateway is pinned to :17670 (OpenShell's documented docker
+# default) instead of :8080, because the NeMo platform owns :8080 and running
+# the gateway there collides with it. Mounted read-only into the gateway
+# container by docker-compose.yml and loaded via OPENSHELL_GATEWAY_CONFIG.
+#
+# docker-compose.yml sets `command: []` so these TOML values win: the gateway
+# image's default CMD passes --port 8080 as a CLI flag, which would otherwise
+# beat bind_address below in the merge order (CLI flag > env > TOML > default).
+
+[openshell]
+version = 1
+
+[openshell.gateway]
+# Loopback bind; the Docker driver adds a bridge listener automatically so
+# sandbox containers can reach the gateway.
+bind_address = "127.0.0.1:17670"
+health_bind_address = "127.0.0.1:17671"
+log_level = "info"
+compute_drivers = ["docker"]
+disable_tls = true
+
+[openshell.drivers.docker]
+# Default image for `openshell sandbox create` without --from.
+default_image = "ghcr.io/nvidia/openshell-community/sandboxes/base:latest"
+# Supervisor image the openshell-sandbox binary is extracted from on first
+# start. Cached to XDG_DATA_HOME and reused on restart (no manual extract).
+supervisor_image = "ghcr.io/nvidia/openshell/supervisor:latest"
+image_pull_policy = "IfNotPresent"
+sandbox_namespace = "openshell"
+# Sandbox callback address. The Docker driver keeps only the scheme and swaps
+# in host.openshell.internal + the gateway bind port, so the gateway must be
+# published on 17670 on the host (see docker-compose.yml).
+grpc_endpoint = "http://host.openshell.internal:17670"

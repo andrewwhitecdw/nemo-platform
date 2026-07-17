@@ -27,9 +27,10 @@ not-for:
 compatibility: >-
   nemo-platform >= 0.1.0; requires the nemo-deployments plugin installed with the
   openshell extra (`openshell==0.0.83` from PyPI); a running OpenShell docker-driver
-  gateway; a NeMo Platform started bound to 0.0.0.0 with the `openshell-local`
-  executor wired into `packages/nmp_platform/config/local.yaml`; the agents plugin
-  for the packaging step. Docker-driver specific (endpoint host `host.docker.internal`).
+  gateway on :17670 (not :8080, which the platform owns); a NeMo Platform started
+  bound to 0.0.0.0 with the `openshell-local` executor loaded via
+  `--config packages/nmp_platform/config/local.yaml`; the agents plugin for the
+  packaging step. Docker-driver specific (endpoint host `host.docker.internal`).
   Linux (glibc >= 2.39) or macOS. Proven live end-to-end under AIRCORE-889.
 maturity: experimental
 license: Apache-2.0
@@ -58,21 +59,40 @@ Verify these prerequisites before touching the deploy steps. Do not improvise ar
 
 Commands below assume `nemo` and `openshell` are on your PATH. In a repo checkout they live in the workspace venv, so prefix with `.venv/bin/` (e.g. `.venv/bin/openshell`, `.venv/bin/nemo`).
 
-1. **OpenShell gateway** reachable (docker-driver, default `http://127.0.0.1:18080`):
+1. **OpenShell gateway reachable on `:17670`** (docker driver, plaintext). `:17670`
+   is OpenShell's documented docker default. It must NOT be `:8080`: that belongs to
+   the NeMo platform (the gateway container image and the CLI's `openshell gateway
+   add http://127.0.0.1:8080` example both steer onto `:8080` — the collision trap).
+   Bring one up with the compose file shipped alongside the runbook
+   (`plugins/nemo-deployments/examples/openshell/docker-compose.yml` + `gateway.toml`;
+   docker driver + plaintext + `:17670`, adapted from OpenShell's own compose): `docker
+   compose -f plugins/nemo-deployments/examples/openshell/docker-compose.yml up -d`.
+   See DEMO.md Prerequisite 1 for the walk-through. Register it and confirm the
+   endpoint column reads `:17670`, not `:8080`:
 
    ```bash
-   openshell gateway list          # the docker-driver gateway is registered
+   openshell gateway add http://127.0.0.1:17670 --local --name docker-dev
+   openshell gateway list          # * docker-dev  http://127.0.0.1:17670  ... plaintext
    openshell sandbox list          # reaches the gateway (e.g. "No sandboxes found.")
    ```
 
-2. **NeMo Platform up and bound to 0.0.0.0** (so the sandbox can reach the IGW at the host), with the `openshell-local` executor configured in `packages/nmp_platform/config/local.yaml`:
+2. **NeMo Platform up, bound to 0.0.0.0, started with the executor config.** The
+   `openshell-local` executor lives in `packages/nmp_platform/config/local.yaml`,
+   which is NOT the config `nemo services run` loads by default, so it must be
+   passed with `--config`. Start (or restart) it as:
 
    ```bash
    export NMP_BASE_URL=http://localhost:8080
+   nemo services run --host 0.0.0.0 --port 8080 \
+     --config packages/nmp_platform/config/local.yaml
    curl -sf http://localhost:8080/health/ready      # {"status":"ready"}
    ```
 
-   If the platform is down, route to `nemo-setup`. If it is up but bound only to `127.0.0.1`, the sandbox cannot reach the IGW; restart it with `nemo services run --host 0.0.0.0 --port 8080` (see `SETUP.md`). The executor block that must be present:
+   If the platform is down, route to `nemo-setup`. Binding `0.0.0.0` matters: bound
+   to `127.0.0.1` the sandbox cannot reach the IGW at `host.docker.internal`. If it
+   is up but was started without `--config`, the executor is absent and Step 3 fails
+   with an unknown-executor error; restart with the `--config` flag above. The
+   executor block that must be present in that file:
 
    ```yaml
    deployments:
@@ -80,12 +100,12 @@ Commands below assume `nemo` and `openshell` are on your PATH. In a repo checkou
        - name: openshell-local
          backend: openshell
          config:
-           gateway_endpoint: http://127.0.0.1:18080
+           gateway_endpoint: http://127.0.0.1:17670
            serve_workdir: /home/sandbox           # sandbox-writable CWD for `nat serve`
            platform_egress:                        # the ONLY egress the sandbox gets
              host: host.docker.internal
              port: 8080
-     default_executor: openshell-local
+     # No default_executor: sandbox is opt-in; Step 3 names the executor.
    ```
 
 3. **Packaging and backend dependencies present.** Step 1 (`nemo agents package`) needs `python-on-whales` (the agents plugin `container` extra), and the OpenShell backend needs the `openshell` SDK (the deployments plugin ships it in its dev group, so a bootstrapped workspace already has it):
@@ -161,7 +181,9 @@ curl -sf -X POST "$BASE/deployment-configs" -H 'content-type: application/json' 
 
 ## Step 3: Deploy (executor = openshell-local)
 
-`openshell-local` is the default executor, so `executor` can be omitted; it is shown for clarity.
+Sandbox is opt-in: name the executor explicitly (`"executor": "openshell-local"`).
+There is deliberately no default sandbox executor, so ordinary deployments and the
+e2e harness keep their normal docker/k8s path.
 
 ```bash
 curl -sf -X POST "$BASE/deployments" -H 'content-type: application/json' -d '{
@@ -186,7 +208,7 @@ for i in $(seq 1 30); do
   sleep 3
 done
 URL=$(curl -sf "$BASE/deployments/igw-agent" | jq -r '.endpoints[0].url')
-echo "$URL"      # e.g. http://<sandbox>--<svc>.openshell.localhost:18080/
+echo "$URL"      # e.g. http://<sandbox>--<svc>.openshell.localhost:17670/
 ```
 
 If the status reaches `FAILED` or never leaves `PENDING`/`STARTING`, jump to the recovery table below. Do not proceed to invoke until `READY`.
@@ -237,8 +259,10 @@ curl -sf -X DELETE "$BASE/deployment-configs/igw-agent-cfg"
 
 | Symptom | Cause | Recovery |
 | --- | --- | --- |
-| `openshell gateway list` / `sandbox list` cannot reach the gateway | Gateway not running | Start the docker-driver gateway (see the OpenShell repo); re-check |
+| `openshell gateway list` / `sandbox list` cannot reach the gateway | Gateway not running | Start the docker-driver gateway (Pre-flight step 1 / OpenShell's container-gateway doc); re-check |
 | `health/ready` not `ready` | Platform down | Route to `nemo-setup`, return when ready |
+| Deploy `FAILED` with an unknown/unregistered executor error | Platform started without the executor config | Restart with `nemo services run --host 0.0.0.0 --port 8080 --config packages/nmp_platform/config/local.yaml` (the default config has no `deployments:` block) |
+| `openshell gateway list` shows the endpoint on `:8080` | Gateway collides with the platform port | Recreate the gateway on `:17670` (docker driver, plaintext) per Pre-flight step 1; `:8080` belongs to the platform |
 | Deploy stuck `PENDING`/`STARTING` | Image missing sandbox user, or serve command wrong | `openshell sandbox list`; inspect the sandbox; confirm Step 1 used `--sandbox-runtime openshell` |
 | Deploy `FAILED` | Policy or gateway rejected the sandbox | Check platform logs (`nemo services logs -n 100`) and the deployments reconciler output |
 | Invoke returns `502 Service endpoint is not reachable` | `nat serve` never bound `:9000` inside the sandbox: baked config path ≠ `--config_file`, or a `model_name` the IGW cannot resolve | `READY` means the sandbox is up, not that serve is listening. Confirm the config is where serve looks: `openshell sandbox exec --name <nmp-…> -- ls /workspace` (expect `config.yaml`). Verify `model_name` exists (`nemo models list`). Probe serve: `openshell sandbox exec --name <nmp-…> -- curl -s -o /dev/null -w '%{http_code}' localhost:9000/` |
@@ -259,4 +283,4 @@ Do not claim the deployment succeeded until Step 5 prints a non-empty `value`.
 
 - The NAT config is baked into the image; `config_files` injection at deploy time is a follow-up.
 - The exposed endpoint host (`host.docker.internal`) is docker-driver specific.
-- Proven live end-to-end under AIRCORE-889, and re-validated green on 2026-07-16 (package -> deploy -> READY -> invoke returned a real `value`, egress to `example.com` blocked while the IGW stayed reachable) after the config-path and model fixes. The flow depends on the `openshell-local` executor wiring landing in your platform config.
+- Proven live end-to-end under AIRCORE-889, and re-validated green on 2026-07-16 (package -> deploy -> READY -> invoke returned a real `value`, egress to `example.com` blocked while the IGW stayed reachable) after the config-path and model fixes. That validation used a plaintext docker gateway; the container-gateway `:17670` bring-up in Pre-flight step 1 is the documented equivalent — confirm it once in your environment before recording. The flow depends on the `openshell-local` executor wiring landing in your platform config (loaded via `--config`).

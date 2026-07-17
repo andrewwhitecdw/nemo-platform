@@ -21,12 +21,12 @@ service: {}
 
 auth:
   enabled: false
-  allow_unsigned_jwt: true  # local CLI: nemo auth login --unsigned-token
+  allow_unsigned_jwt: true # local CLI: nemo auth login --unsigned-token
   policy_decision_point_provider: embedded
   policy_decision_point_base_url: "http://localhost:8080"
   # Low timeouts for fast test feedback (same as integration tests)
   policy_data_refresh_interval: 2
-  bundle_cache_seconds: 15  # 0 = refresh on every authz call for instant permission changes
+  bundle_cache_seconds: 15 # 0 = refresh on every authz call for instant permission changes
   admin_email: "admin@example.com"
 
   # --- Azure AD OIDC (NeMo Platform dev deployment) ---
@@ -47,7 +47,6 @@ entities: {}
 
 # Jobs service configuration
 jobs:
-
   # Explicitly register the subprocess executor at profile "default". This opts
   # the documented `cpu/default` plugin steps (Data Designer create, Evaluator
   # metrics, Anonymizer, hello-world, etc.) into the cpu→subprocess translation
@@ -99,9 +98,9 @@ jobs:
       storage:
         # Additional volume for E2E tests
         additional_volume_mounts:
-        - volume_name: nmp-additional-volume
-          mount_path: /mnt/additional_storage
-          allow_create_volume: true
+          - volume_name: nmp-additional-volume
+            mount_path: /mnt/additional_storage
+            allow_create_volume: true
     subprocess:
       working_directory: /tmp/nmp-subprocess-jobs
       cleanup_completed_jobs_immediately: false
@@ -129,16 +128,23 @@ models:
         lora_sidecar_command: ["-m", "nmp.core.models.sidecars.adapters.main"]
 
 # Deployments plugin — OpenShell-backed sandboxed agent deployments.
-# The openshell executor talks to a local docker-driver gateway and applies a
-# static SandboxPolicy (AIRCORE-891 will generate it per deployment). The serve
-# command runs in a sandbox-writable workdir because a packaged agent image
-# chowns /workspace to its own 'agent' user while OpenShell runs as 'sandbox'.
+# The openshell executor talks to a local docker-driver gateway on :17670
+# (OpenShell's documented docker default; NOT :8080, the platform owns that)
+# and generates a per-deployment
+# default-deny SandboxPolicy (AIRCORE-891). The serve command runs in a
+# sandbox-writable workdir because a packaged agent image chowns /workspace
+# to its own 'agent' user while OpenShell runs as 'sandbox'.
+#
+# Sandbox deployment is OPT-IN. There is deliberately no `default_executor`
+# here, so ordinary deployments (and the e2e harness, which loads this
+# file) keep their normal docker/k8s path. Route a deployment through the
+# sandbox by naming the executor: `"executor": "openshell-local"` on create.
 deployments:
   executors:
     - name: openshell-local
       backend: openshell
       config:
-        gateway_endpoint: http://127.0.0.1:18080
+        gateway_endpoint: http://127.0.0.1:17670
         serve_workdir: /home/sandbox
         # SandboxPolicy is generated (default-deny; egress only to platform_egress below).
         # To pin a hand-written policy instead, set default_policy_path, e.g.:
@@ -151,7 +157,9 @@ deployments:
           # need to pin an interpreter patch version.
           binaries:
             - /workspace/.venv/bin/python3.13
-  default_executor: openshell-local
+  # No `default_executor`: sandbox is opt-in per deployment (executor:
+  # openshell-local). Do not set it here; this file is also the e2e default,
+  # and forcing every deployment through OpenShell needs a live gateway.
 
 # Inference gateway configuration - uses default values
 inference_gateway: {}

@@ -34,14 +34,50 @@ Notes:
 
 You need three things running or available. See `SETUP.md` at the repo root for the platform, and the OpenShell repo for the gateway.
 
-1. **OpenShell gateway** — a local docker-driver gateway on `http://127.0.0.1:18080`.
+1. **OpenShell gateway on `:17670`** (docker driver, plaintext). `:17670` is
+   OpenShell's documented docker default. It must NOT be `:8080`: that belongs to
+   the NeMo platform. Two things steer you onto `:8080` and cause the collision, so
+   avoid both: OpenShell's gateway container image defaults its CMD to `--port 8080`
+   (the `deploy/docker` compose file publishes `:8080` unchanged), and the CLI's
+   throwaway `openshell gateway add http://127.0.0.1:8080` example.
+
+   Bring one up with the compose file shipped next to this runbook
+   (`docker-compose.yml` + `gateway.toml` in this directory), pinned to the docker
+   driver, plaintext, on `:17670`. It is adapted from OpenShell's
+   `deploy/docker/docker-compose.yml`: the gateway auto-extracts the sandbox
+   supervisor on first start (no manual step) and all settings live in
+   `gateway.toml`, so there are no shell-portability traps:
 
    ```bash
-   openshell gateway list          # the docker-driver gateway is registered
+   docker compose -f plugins/nemo-deployments/examples/openshell/docker-compose.yml up -d
+   openshell gateway add http://127.0.0.1:17670 --local --name docker-dev
+   ```
+
+   Then confirm the CLI reaches it (the endpoint column must read `:17670`, not
+   `:8080`):
+
+   ```bash
+   openshell gateway list          # * docker-dev  http://127.0.0.1:17670  ... plaintext
    openshell sandbox list          # reaches the gateway (e.g. "No sandboxes found.")
    ```
 
-2. **NeMo platform** with the `openshell-local` executor wired in and the Inference Gateway reachable from inside a container. The executor block lives in `packages/nmp_platform/config/local.yaml`:
+   Tear the gateway down after the demo with `docker compose -f
+   plugins/nemo-deployments/examples/openshell/docker-compose.yml down`.
+
+   > The compose file is adapted from OpenShell's own (only the port changed), but
+   > this exact bring-up has not been re-proven end to end here, so run it once
+   > before recording. The one cross-platform gotcha is the sandbox reaching the
+   > platform at `host.docker.internal:8080` (Step 2's `platform_egress`): Docker
+   > Desktop (macOS/Windows) provides that alias automatically; on Linux the
+   > compose file adds it via `extra_hosts`, but confirm real egress with a
+   > successful invoke (Step 5) plus the blocked-egress proof (Step 6).
+
+2. **NeMo platform started with the `openshell-local` executor loaded.** The
+   executor lives in `packages/nmp_platform/config/local.yaml`, which is NOT the
+   config `nemo services run` loads by default (that bundled default has no
+   `deployments:` block at all). You MUST pass it with `--config`, or the executor
+   never registers and every deploy below fails with an unknown-executor error.
+   The registered block:
 
    ```yaml
    deployments:
@@ -49,20 +85,23 @@ You need three things running or available. See `SETUP.md` at the repo root for 
        - name: openshell-local
          backend: openshell
          config:
-           gateway_endpoint: http://127.0.0.1:18080
+           gateway_endpoint: http://127.0.0.1:17670
            serve_workdir: /home/sandbox           # sandbox-writable CWD for `nat serve`
            platform_egress:                        # the ONLY egress the sandbox gets
              host: host.docker.internal
              port: 8080
              binaries: [/workspace/.venv/bin/python3.13]
-     default_executor: openshell-local
+     # No default_executor: sandbox is opt-in; the deploy in Step 3 names it.
    ```
 
-   Start the platform bound to `0.0.0.0` so the sandbox can reach the IGW at the host (`host.docker.internal` resolves to the docker bridge gateway, e.g. `172.18.0.1`):
+   Start the platform bound to `0.0.0.0` (so the sandbox can reach the IGW at the
+   host; `host.docker.internal` resolves to the docker bridge gateway, e.g.
+   `172.18.0.1`) and pointed at that config:
 
    ```bash
    export NMP_BASE_URL=http://localhost:8080
-   nemo services run --host 0.0.0.0 --port 8080
+   nemo services run --host 0.0.0.0 --port 8080 \
+     --config packages/nmp_platform/config/local.yaml
    curl -sf http://localhost:8080/health/ready      # {"status":"ready"}
    ```
 
@@ -133,7 +172,9 @@ curl -sf -X POST "$BASE/deployment-configs" -H 'content-type: application/json' 
 
 ## Step 3 — Deploy (executor = openshell-local)
 
-Create the Deployment. Because `openshell-local` is the default executor you can omit `executor`, but it is shown here for clarity.
+Create the Deployment. Sandbox is opt-in, so you must name the executor: there is
+no default sandbox executor (that is deliberate, so ordinary deployments and the
+e2e harness keep their normal docker/k8s path).
 
 ```bash
 curl -sf -X POST "$BASE/deployments" -H 'content-type: application/json' -d '{
@@ -162,7 +203,7 @@ curl -sf "$BASE/deployments/igw-agent" | jq -r '.status'
 
 # grab the exposed endpoint once READY
 URL=$(curl -sf "$BASE/deployments/igw-agent" | jq -r '.endpoints[0].url')
-echo "$URL"      # e.g. http://<sandbox>--<svc>.openshell.localhost:18080/
+echo "$URL"      # e.g. http://<sandbox>--<svc>.openshell.localhost:17670/
 ```
 
 ---

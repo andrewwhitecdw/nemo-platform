@@ -1,0 +1,76 @@
+# SPDX-FileCopyrightText: Copyright (c) 2025-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+
+# OpenShell gateway for the NeMo sandbox-deployment demo (Docker driver).
+#
+# Adapted from OpenShell's deploy/docker/docker-compose.yml. The one change of
+# note: this pins the gateway to :17670 (OpenShell's documented docker default)
+# instead of :8080, because the NeMo platform owns :8080 and running the gateway
+# there collides with it. The port is set in gateway.toml (bind_address) and the
+# published host port must match it, so host.openshell.internal:17670 routes to
+# the gateway container.
+#
+# Bring up (cd to this directory, examples/openshell/, first):
+#   docker compose up -d
+#   openshell gateway add http://127.0.0.1:17670 --local --name docker-dev
+# Tear down:  docker compose down
+#
+# Sandbox containers are created and torn down by the gateway, not by this file.
+# This is Docker-outside-of-Docker: the gateway uses the host Docker socket to
+# create sibling sandbox containers on the host.
+
+services:
+  gateway:
+    image: ghcr.io/nvidia/openshell/gateway:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+
+    # Clear the image CMD (--port 8080) so gateway.toml owns all settings.
+    command: []
+
+    # Local-dev: run as root so the gateway can write the extracted supervisor
+    # binary to /var/lib/openshell and access /var/run/docker.sock without a GID
+    # dance. Distroless images have no /etc/passwd, so use the numeric UID.
+    # Production should use a dedicated non-root UID with docker-group access.
+    user: "0"
+
+    # host.openshell.internal = gateway callback (sandbox -> gateway).
+    # host.docker.internal    = platform egress (sandbox -> IGW), per the
+    # executor's platform_egress. Docker Desktop (macOS/Windows) provides both
+    # automatically; Linux needs these explicit host-gateway aliases.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+      - "host.openshell.internal:host-gateway"
+
+    ports:
+      # gRPC / control-plane API (the openshell CLI and the NeMo backend dial
+      # this). The internal bind port (gateway.toml) and the published host port
+      # MUST match so host.openshell.internal:17670 routes to this container.
+      - "127.0.0.1:${OPENSHELL_PORT:-17670}:17670"
+
+    volumes:
+      # Docker socket: lets the gateway create and manage sandbox containers.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Data dir bind-mounted at the SAME absolute path on host and container so
+      # the supervisor binary the gateway extracts is resolvable by the host
+      # Docker daemon when it creates sandbox containers.
+      - type: bind
+        source: /var/lib/openshell
+        target: /var/lib/openshell
+        bind:
+          create_host_path: true
+      # Gateway + driver settings. Compose resolves ./ relative to THIS file's
+      # directory (examples/openshell/), not the caller's CWD.
+      - type: bind
+        source: ./gateway.toml
+        target: /etc/openshell/gateway.toml
+        read_only: true
+
+    environment:
+      OPENSHELL_GATEWAY_CONFIG: /etc/openshell/gateway.toml
+      # DB URL is env-only (blocked in the TOML file). Plain SQLite path, no
+      # credentials, safe to inline. Swap for a real DSN via secret if needed.
+      OPENSHELL_DB_URL: "sqlite:/var/lib/openshell/gateway.db?mode=rwc"
+      # OS-level path vars (not part of the gateway config schema) so the
+      # extracted supervisor lands in the bind-mounted, same-path data dir.
+      XDG_DATA_HOME: /var/lib/openshell
+      HOME: /var/lib/openshell
