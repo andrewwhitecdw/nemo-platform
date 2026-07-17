@@ -94,7 +94,7 @@ def volume_identity_labels(workspace: str, name: str) -> dict[str, str]:
     }
 
 
-def managed_by_filter() -> dict[str, str]:
+def managed_by_filter() -> dict[str, str | list[str] | bool]:
     """Return a Docker SDK filter dict for plugin-managed resources."""
     return {"label": f"{MANAGED_BY_KEY}={MANAGED_BY_LABEL}"}
 

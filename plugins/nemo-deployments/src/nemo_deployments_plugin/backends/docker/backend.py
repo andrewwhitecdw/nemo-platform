@@ -54,8 +54,9 @@ from nemo_deployments_plugin.backends.labels import (
 from nemo_deployments_plugin.constants import MANAGED_BY_LABEL
 from nemo_deployments_plugin.entities import Container, Deployment, DeploymentConfig
 from nemo_deployments_plugin.types import Endpoint, RestartPolicy
-from nemo_platform.resources.entities import AsyncEntitiesResource
+from nemo_platform_plugin.client.adapter import client_from_platform
 from nemo_platform_plugin.config import LOOPBACK_ADDRESSES
+from nemo_platform_plugin.entities.client import AsyncEntitiesClient
 from nemo_platform_plugin.entity_client import NemoEntitiesClient, NemoEntityNotFoundError
 from requests.exceptions import ConnectionError as RequestsConnectionError
 from requests.exceptions import ReadTimeout
@@ -87,7 +88,7 @@ class DockerDeploymentBackend(DeploymentBackend):
         self._docker = docker
         self._docker_errors = docker_errors
         self._executor_config = DockerExecutorConfig.model_validate(self._config)
-        self._entities = NemoEntitiesClient(AsyncEntitiesResource(self._sdk))
+        self._entities = NemoEntitiesClient(client_from_platform(self._sdk, AsyncEntitiesClient))
         self._gpu_pool = get_shared_gpu_pool()
         self._client = self._create_client()
 
@@ -146,18 +147,23 @@ class DockerDeploymentBackend(DeploymentBackend):
             docker_cfg = config.backend_config.docker
 
         dep_key = deployment_key(workspace, name)
+        gpu_pool = self._gpu_pool
         gpu_ids: list[int] = []
         gpu_count = gpu_count_from_container(container_spec)
         if gpu_count > 0:
-            if self._gpu_pool is None:
+            if gpu_pool is None:
                 return BackendStatusUpdate(
                     status="FAILED",
                     status_message="GPU requested but no GPUs detected on this host",
                 )
             try:
-                gpu_ids = self._gpu_pool.allocate_gpu(dep_key, num_requested=gpu_count)
+                gpu_ids = gpu_pool.allocate_gpu(dep_key, num_requested=gpu_count)
             except GPUAllocationError as exc:
                 return BackendStatusUpdate(status="FAILED", status_message=str(exc))
+
+        def release_gpu_allocation() -> None:
+            if gpu_ids and gpu_pool is not None:
+                gpu_pool.release_gpu(dep_key)
 
         host_ports: dict[int, int] = {}
         for port_spec in container_spec.ports:
@@ -168,8 +174,7 @@ class DockerDeploymentBackend(DeploymentBackend):
                 exclude_ports=set(host_ports.values()),
             )
             if host_port is None:
-                if gpu_ids:
-                    self._gpu_pool.release_gpu(dep_key)  # type: ignore[union-attr]
+                release_gpu_allocation()
                 return BackendStatusUpdate(
                     status="FAILED", status_message="No host ports available in configured range"
                 )
@@ -179,8 +184,7 @@ class DockerDeploymentBackend(DeploymentBackend):
             try:
                 await asyncio.to_thread(self._client.images.pull, container_spec.image)
             except (self._docker_errors.APIError, self._docker_errors.ImageNotFound) as exc:
-                if gpu_ids:
-                    self._gpu_pool.release_gpu(dep_key)  # type: ignore[union-attr]
+                release_gpu_allocation()
                 return BackendStatusUpdate(status="FAILED", status_message=f"Failed to pull image: {exc}")
 
         all_labels = {
@@ -230,8 +234,7 @@ class DockerDeploymentBackend(DeploymentBackend):
         try:
             await asyncio.to_thread(self._client.containers.run, **run_kwargs)
         except Exception as exc:
-            if gpu_ids:
-                self._gpu_pool.release_gpu(dep_key)  # type: ignore[union-attr]
+            release_gpu_allocation()
             logger.exception("Failed to start container %s", c_name)
             return BackendStatusUpdate(status="FAILED", status_message=f"Failed to start container: {exc}")
 

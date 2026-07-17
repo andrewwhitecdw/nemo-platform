@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Any, cast
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -35,7 +36,7 @@ def docker_backend() -> DockerDeploymentBackend:
     mock_entities = AsyncMock()
     mock_sdk = MagicMock()
     with (
-        patch("nemo_deployments_plugin.backends.docker.backend.AsyncEntitiesResource"),
+        patch("nemo_deployments_plugin.backends.docker.backend.client_from_platform"),
         patch("nemo_deployments_plugin.backends.docker.backend.NemoEntitiesClient", return_value=mock_entities),
         patch("nemo_deployments_plugin.backends.docker.backend.get_shared_gpu_pool", return_value=None),
     ):
@@ -48,7 +49,7 @@ def _never_config() -> DeploymentConfig:
     return DeploymentConfig(
         name="echo-cfg",
         workspace="itest",
-        restart_policy="Never",  # ty: ignore[unknown-argument]
+        restart_policy="Never",  # ty: ignore[unknown-argument]  # pyright: ignore[reportCallIssue]
         containers=[Container(name="main", image="alpine:3.20", command=["echo"], args=["hello"])],
     )
 
@@ -57,7 +58,7 @@ def _always_http_config() -> DeploymentConfig:
     return DeploymentConfig(
         name="http-cfg",
         workspace="itest",
-        restart_policy="Always",  # ty: ignore[unknown-argument]
+        restart_policy="Always",  # ty: ignore[unknown-argument]  # pyright: ignore[reportCallIssue]
         containers=[
             Container(
                 name="main",
@@ -89,7 +90,7 @@ async def test_volume_lifecycle(docker_backend: DockerDeploymentBackend) -> None
 @pytest.mark.asyncio
 async def test_never_deployment_succeeds(docker_backend: DockerDeploymentBackend) -> None:
     config = _never_config()
-    docker_backend._entities.get.return_value = config  # type: ignore[attr-defined]
+    cast(Any, docker_backend._entities).get.return_value = config
     c_name = container_name("itest", "echo-job")
     client = docker.from_env()
 
@@ -103,11 +104,12 @@ async def test_never_deployment_succeeds(docker_backend: DockerDeploymentBackend
         )
         assert created.status == "STARTING"
 
-        for _ in range(30):
-            status = await docker_backend.read_status(workspace="itest", name="echo-job")
-            if status.status in ("SUCCEEDED", "FAILED"):
+        status = await docker_backend.read_status(workspace="itest", name="echo-job")
+        for _ in range(29):
+            if status.status in {"SUCCEEDED", "FAILED"}:
                 break
             await asyncio.sleep(0.5)
+            status = await docker_backend.read_status(workspace="itest", name="echo-job")
 
         assert status.status == "SUCCEEDED"
         assert status.exit_code == 0
@@ -126,7 +128,7 @@ async def test_lost_detection_for_always(docker_backend: DockerDeploymentBackend
             return deployment
         return config
 
-    docker_backend._entities.get.side_effect = get_side_effect  # type: ignore[attr-defined]
+    cast(Any, docker_backend._entities).get.side_effect = get_side_effect
     c_name = container_name("itest", "lost-srv")
     client = docker.from_env()
 
