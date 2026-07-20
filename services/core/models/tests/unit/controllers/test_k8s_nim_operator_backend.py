@@ -2375,7 +2375,9 @@ async def test_vllm_status_job_complete_with_lora_wires_sidecar(k8s_backend, sam
     platform_cfg.image_pull_secrets = []
     platform_cfg.image_registry = "my-registry"
     platform_cfg.image_tag = "local"
-    platform_cfg.to_shared_envvars.return_value = {"NMP_SHARED": "1"}
+    # Include a competing XDG_STATE_HOME so the assertion below proves the sidecar's
+    # redirect is applied after (and wins over) the shared-env merge.
+    platform_cfg.to_shared_envvars.return_value = {"NMP_SHARED": "1", "XDG_STATE_HOME": "/home/nvs/.local/state"}
     with patch(f"{_RECON_K8S_MODULE}.get_platform_config", return_value=platform_cfg):
         _sync_reconcilers(backend)
         result = await backend.get_model_deployment_status(
@@ -2391,6 +2393,12 @@ async def test_vllm_status_job_complete_with_lora_wires_sidecar(k8s_backend, sam
     assert env["NIM_PEFT_SOURCE"] == "/scratch/loras"
     assert env["VLLM_LORA_BASE_MODEL_OVERRIDE"] == "/model-store"
     assert env["NMP_SHARED"] == "1"
+    # `nemo services run` writes instance state under $XDG_STATE_HOME; the sidecar
+    # redirects it onto the writable scratch volume (/scratch/.nmp-state, outside the
+    # loras/ subtree the adapters controller GCs) so it doesn't crash-loop under the
+    # vLLM uid, which doesn't own the nmp-api image's $HOME. Applied after the
+    # shared-env merge, so it must win over the XDG_STATE_HOME to_shared_envvars set.
+    assert env["XDG_STATE_HOME"] == "/scratch/.nmp-state"
 
 
 @pytest.mark.asyncio

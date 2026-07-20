@@ -55,6 +55,14 @@ from nmp.core.models.controllers.backends.k8s_nim_operator.reconcilers.status_pr
 
 logger = getLogger(__name__)
 
+# The lora-sidecar's `nemo services run` writes instance state under
+# $XDG_STATE_HOME (default ~/.local/state), but the pod runs it as the vLLM uid
+# (2000), which does not own the nmp-api image's $HOME (/home/nvs, uid 1000), so the
+# default path is unwritable and the sidecar crash-loops. Redirect it to the writable
+# `scratch` emptyDir, outside the loras/ subtree the adapters controller GCs, and set
+# after the shared-env merge (below) so it cannot be clobbered.
+LORA_SIDECAR_STATE_DIR = f"{vllm_k8s_compiler.SCRATCH_PATH}/.nmp-state"
+
 
 class K8sReconciler(Reconciler):
     """Reconciles a deployment by emitting native Kubernetes objects directly.
@@ -684,6 +692,7 @@ class K8sReconciler(Reconciler):
             sidecar_env["NMP_MODEL_ENTITY_WORKSPACE"] = model_entity.workspace
             sidecar_env["NMP_MODEL_ENTITY_NAME"] = model_entity.name
         sidecar_env.update(platform_config.to_shared_envvars())
+        sidecar_env["XDG_STATE_HOME"] = LORA_SIDECAR_STATE_DIR
 
         sidecar = k8s_client.V1Container(
             name="lora-sidecar",
