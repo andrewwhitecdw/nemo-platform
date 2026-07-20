@@ -165,78 +165,81 @@ class DockerDeploymentBackend(DeploymentBackend):
             if gpu_ids and gpu_pool is not None:
                 gpu_pool.release_gpu(dep_key)
 
-        host_ports: dict[int, int] = {}
-        for port_spec in container_spec.ports:
-            host_port = await find_available_port(
-                self._client,
-                self._executor_config.port_range_start,
-                self._executor_config.port_range_end,
-                exclude_ports=set(host_ports.values()),
-            )
-            if host_port is None:
-                release_gpu_allocation()
-                return BackendStatusUpdate(
-                    status="FAILED", status_message="No host ports available in configured range"
-                )
-            host_ports[port_spec.container_port] = host_port
-
-        if self._executor_config.pull_images:
-            try:
-                await asyncio.to_thread(self._client.images.pull, container_spec.image)
-            except (self._docker_errors.APIError, self._docker_errors.ImageNotFound) as exc:
-                release_gpu_allocation()
-                return BackendStatusUpdate(status="FAILED", status_message=f"Failed to pull image: {exc}")
-
-        all_labels = {
-            **labels,
-            **config.labels,
-            **deployment_identity_labels(
-                workspace,
-                name,
-                config.restart_policy,
-                config_name=config_name,
-                backoff_limit=config.backoff_limit,
-            ),
-        }
-        run_kwargs: dict[str, Any] = {
-            "image": container_spec.image,
-            "name": c_name,
-            "detach": True,
-            "labels": all_labels,
-            "environment": env_dict(container_spec),
-            **restart_policy_kwargs(config.restart_policy, config.backoff_limit),
-        }
-        # Mirror Kubernetes semantics (see the k8s compiler): a container spec's
-        # ``command`` is the entrypoint override and ``args`` is the command
-        # (CMD). Map them onto docker's distinct ``entrypoint`` / ``command``
-        # kwargs so a driven container overrides the image's baked-in ENTRYPOINT
-        # instead of appending to it. Conflating both into docker ``command``
-        # leaves the image ENTRYPOINT in force and silently drops the spec.
-        if container_spec.command:
-            run_kwargs["entrypoint"] = list(container_spec.command)
-        if container_spec.args:
-            run_kwargs["command"] = list(container_spec.args)
-
-        volume_bindings = build_volume_bindings(workspace, merged_volume_mounts(config, container_spec))
-        if volume_bindings:
-            run_kwargs["volumes"] = volume_bindings
-
-        if container_spec.ports:
-            run_kwargs["ports"] = build_port_bindings(container_spec, host_ports)
-
-        device_requests = device_requests_for_gpus(gpu_ids)
-        if device_requests:
-            run_kwargs["device_requests"] = device_requests
-
-        if docker_cfg.network:
-            run_kwargs["network"] = docker_cfg.network
-
+        container_started = False
         try:
-            await asyncio.to_thread(self._client.containers.run, **run_kwargs)
-        except Exception as exc:
-            release_gpu_allocation()
-            logger.exception("Failed to start container %s", c_name)
-            return BackendStatusUpdate(status="FAILED", status_message=f"Failed to start container: {exc}")
+            host_ports: dict[int, int] = {}
+            for port_spec in container_spec.ports:
+                host_port = await find_available_port(
+                    self._client,
+                    self._executor_config.port_range_start,
+                    self._executor_config.port_range_end,
+                    exclude_ports=set(host_ports.values()),
+                )
+                if host_port is None:
+                    return BackendStatusUpdate(
+                        status="FAILED", status_message="No host ports available in configured range"
+                    )
+                host_ports[port_spec.container_port] = host_port
+
+            if self._executor_config.pull_images:
+                try:
+                    await asyncio.to_thread(self._client.images.pull, container_spec.image)
+                except (self._docker_errors.APIError, self._docker_errors.ImageNotFound) as exc:
+                    return BackendStatusUpdate(status="FAILED", status_message=f"Failed to pull image: {exc}")
+
+            all_labels = {
+                **labels,
+                **config.labels,
+                **deployment_identity_labels(
+                    workspace,
+                    name,
+                    config.restart_policy,
+                    config_name=config_name,
+                    backoff_limit=config.backoff_limit,
+                ),
+            }
+            run_kwargs: dict[str, Any] = {
+                "image": container_spec.image,
+                "name": c_name,
+                "detach": True,
+                "labels": all_labels,
+                "environment": env_dict(container_spec),
+                **restart_policy_kwargs(config.restart_policy, config.backoff_limit),
+            }
+            # Mirror Kubernetes semantics (see the k8s compiler): a container spec's
+            # ``command`` is the entrypoint override and ``args`` is the command
+            # (CMD). Map them onto docker's distinct ``entrypoint`` / ``command``
+            # kwargs so a driven container overrides the image's baked-in ENTRYPOINT
+            # instead of appending to it. Conflating both into docker ``command``
+            # leaves the image ENTRYPOINT in force and silently drops the spec.
+            if container_spec.command:
+                run_kwargs["entrypoint"] = list(container_spec.command)
+            if container_spec.args:
+                run_kwargs["command"] = list(container_spec.args)
+
+            volume_bindings = build_volume_bindings(workspace, merged_volume_mounts(config, container_spec))
+            if volume_bindings:
+                run_kwargs["volumes"] = volume_bindings
+
+            if container_spec.ports:
+                run_kwargs["ports"] = build_port_bindings(container_spec, host_ports)
+
+            device_requests = device_requests_for_gpus(gpu_ids)
+            if device_requests:
+                run_kwargs["device_requests"] = device_requests
+
+            if docker_cfg.network:
+                run_kwargs["network"] = docker_cfg.network
+
+            try:
+                await asyncio.to_thread(self._client.containers.run, **run_kwargs)
+            except Exception as exc:
+                logger.exception("Failed to start container %s", c_name)
+                return BackendStatusUpdate(status="FAILED", status_message=f"Failed to start container: {exc}")
+            container_started = True
+        finally:
+            if not container_started:
+                release_gpu_allocation()
 
         endpoints = self._build_endpoints(container_spec, host_ports)
         return BackendStatusUpdate(

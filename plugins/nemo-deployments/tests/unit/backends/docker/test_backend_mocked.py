@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from backends.docker.docker_helpers import container_attrs, sample_config
@@ -18,7 +18,22 @@ from nemo_deployments_plugin.backends.labels import (
     RESTART_POLICY_LABEL,
 )
 from nemo_deployments_plugin.constants import MANAGED_BY_LABEL
-from nemo_deployments_plugin.entities import Deployment
+from nemo_deployments_plugin.entities import ContainerPort, Deployment, DeploymentConfig
+
+
+def _gpu_config(*, with_port: bool = False) -> DeploymentConfig:
+    config = sample_config()
+    config.containers[0].resources.limits["nvidia.com/gpu"] = "1"
+    if with_port:
+        config.containers[0].ports = [ContainerPort(containerPort=8080)]
+    return config
+
+
+def _install_gpu_pool(docker_backend: DockerDeploymentBackend) -> MagicMock:
+    gpu_pool = MagicMock()
+    gpu_pool.allocate_gpu.return_value = [0]
+    docker_backend._gpu_pool = gpu_pool
+    return gpu_pool
 
 
 @pytest.mark.asyncio
@@ -42,6 +57,131 @@ async def test_create_deployment_starts_container(
     assert update.status == "STARTING"
     mock_docker_client.containers.run.assert_called_once()
     mock_entities.get.assert_awaited()
+
+
+@pytest.mark.asyncio
+async def test_create_deployment_keeps_gpu_allocation_after_container_starts(
+    docker_backend: DockerDeploymentBackend,
+    mock_entities: AsyncMock,
+    mock_docker_client: MagicMock,
+) -> None:
+    mock_entities.get.return_value = _gpu_config()
+    mock_docker_client.containers.get.side_effect = NotFound("missing")
+    gpu_pool = _install_gpu_pool(docker_backend)
+
+    update = await docker_backend.create_deployment(
+        workspace="default",
+        name="srv",
+        config_name="cfg1",
+        labels={"managed-by": MANAGED_BY_LABEL},
+        backend_config={},
+    )
+
+    assert update.status == "STARTING"
+    gpu_pool.release_gpu.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_create_deployment_releases_gpu_when_port_lookup_raises(
+    docker_backend: DockerDeploymentBackend,
+    mock_entities: AsyncMock,
+    mock_docker_client: MagicMock,
+) -> None:
+    mock_entities.get.return_value = _gpu_config(with_port=True)
+    mock_docker_client.containers.get.side_effect = NotFound("missing")
+    gpu_pool = _install_gpu_pool(docker_backend)
+
+    with (
+        patch(
+            "nemo_deployments_plugin.backends.docker.backend.find_available_port",
+            new=AsyncMock(side_effect=RuntimeError("port lookup failed")),
+        ),
+        pytest.raises(RuntimeError, match="port lookup failed"),
+    ):
+        await docker_backend.create_deployment(
+            workspace="default",
+            name="srv",
+            config_name="cfg1",
+            labels={"managed-by": MANAGED_BY_LABEL},
+            backend_config={},
+        )
+
+    gpu_pool.release_gpu.assert_called_once_with("default/srv")
+
+
+@pytest.mark.asyncio
+async def test_create_deployment_releases_gpu_when_argument_construction_raises(
+    docker_backend: DockerDeploymentBackend,
+    mock_entities: AsyncMock,
+    mock_docker_client: MagicMock,
+) -> None:
+    mock_entities.get.return_value = _gpu_config()
+    mock_docker_client.containers.get.side_effect = NotFound("missing")
+    gpu_pool = _install_gpu_pool(docker_backend)
+
+    with (
+        patch(
+            "nemo_deployments_plugin.backends.docker.backend.build_volume_bindings",
+            side_effect=RuntimeError("volume binding failed"),
+        ),
+        pytest.raises(RuntimeError, match="volume binding failed"),
+    ):
+        await docker_backend.create_deployment(
+            workspace="default",
+            name="srv",
+            config_name="cfg1",
+            labels={"managed-by": MANAGED_BY_LABEL},
+            backend_config={},
+        )
+
+    gpu_pool.release_gpu.assert_called_once_with("default/srv")
+
+
+@pytest.mark.asyncio
+async def test_create_deployment_releases_gpu_when_image_pull_raises(
+    docker_backend: DockerDeploymentBackend,
+    mock_entities: AsyncMock,
+    mock_docker_client: MagicMock,
+) -> None:
+    mock_entities.get.return_value = _gpu_config()
+    mock_docker_client.containers.get.side_effect = NotFound("missing")
+    mock_docker_client.images.pull.side_effect = RuntimeError("image pull failed")
+    docker_backend._executor_config.pull_images = True
+    gpu_pool = _install_gpu_pool(docker_backend)
+
+    with pytest.raises(RuntimeError, match="image pull failed"):
+        await docker_backend.create_deployment(
+            workspace="default",
+            name="srv",
+            config_name="cfg1",
+            labels={"managed-by": MANAGED_BY_LABEL},
+            backend_config={},
+        )
+
+    gpu_pool.release_gpu.assert_called_once_with("default/srv")
+
+
+@pytest.mark.asyncio
+async def test_create_deployment_releases_gpu_when_container_start_fails(
+    docker_backend: DockerDeploymentBackend,
+    mock_entities: AsyncMock,
+    mock_docker_client: MagicMock,
+) -> None:
+    mock_entities.get.return_value = _gpu_config()
+    mock_docker_client.containers.get.side_effect = NotFound("missing")
+    mock_docker_client.containers.run.side_effect = RuntimeError("start failed")
+    gpu_pool = _install_gpu_pool(docker_backend)
+
+    update = await docker_backend.create_deployment(
+        workspace="default",
+        name="srv",
+        config_name="cfg1",
+        labels={"managed-by": MANAGED_BY_LABEL},
+        backend_config={},
+    )
+
+    assert update.status == "FAILED"
+    gpu_pool.release_gpu.assert_called_once_with("default/srv")
 
 
 @pytest.mark.asyncio

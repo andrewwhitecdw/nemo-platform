@@ -36,14 +36,14 @@ class EntityClient(_PluginEntityClient):
         Use this for background tasks, startup code, or permission elevation
         where you need service-level access. The returned client has service
         principal headers (X-NMP-Principal-Id: service:<name>) baked into its
-        underlying SDK, so all requests are authenticated as the service.
+        underlying client, so all requests are authenticated as the service.
 
         Args:
             service_name: The service name (e.g., "auth", "evaluator")
             internal: If True, mark requests as internal to suppress access logging.
 
         Returns:
-            A new EntityClient backed by an SDK with service principal headers.
+            A new EntityClient with service principal headers.
         """
         from nmp.common.observability import MARK_INTERNAL_REQUEST_HEADERS
 
