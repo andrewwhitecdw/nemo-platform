@@ -207,7 +207,7 @@ def test_schedule_job_success(
     for task in job_body["spec"]["tasks"]:
         # Sniff out leader/worker tasks and check that their specific fields look good
         if task["replicas"] == 1:
-            task["name"] == "leader"
+            assert task["name"] == "leader"
             assert task["policies"] == [
                 {
                     "event": "TaskCompleted",
@@ -215,7 +215,7 @@ def test_schedule_job_success(
                 }
             ]
         elif task["replicas"] == 2:
-            task["name"] == "worker"
+            assert task["name"] == "worker"
             assert "policies" not in task
         else:
             assert False, f"Found unexpected number of replicas {task.get('replicas')}"
