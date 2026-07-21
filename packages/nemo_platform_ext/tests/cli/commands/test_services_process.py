@@ -56,8 +56,8 @@ def base_dir(tmp_path: Path) -> Path:
 
 
 class TestComputeScope:
-    def test_explicit_instance_name(self) -> None:
-        assert compute_scope(port=1234, instance_name="myapp") == "myapp"
+    def test_explicit_scope(self) -> None:
+        assert compute_scope(port=1234, explicit_scope="myapp") == "myapp"
 
     def test_default_scope_is_stable_for_port(self) -> None:
         scope = compute_scope(port=8080)

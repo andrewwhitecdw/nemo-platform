@@ -152,13 +152,13 @@ def test_daemonize_services_child_exit_before_readiness(tmp_path: Path) -> None:
 def test_stale_socket_cleanup_after_process_crash(tmp_path: Path) -> None:
     """If a previous daemon crashed and left a UDS socket file, a new daemon
     startup should clean it up and succeed."""
-    instance_name = "stale"
+    scope = "stale"
     # Use a short temp directory to stay within AF_UNIX path limits (103 bytes on macOS).
     short_tmp = Path(tempfile.mkdtemp(prefix="nemo-"))
     runtime_dir = short_tmp / "run"
 
     # Create a stale UDS socket file (no process listening).
-    socket_dir = runtime_dir / instance_name
+    socket_dir = runtime_dir / scope
     socket_dir.mkdir(parents=True, exist_ok=True)
     stale_socket = socket_dir / "nemo-platform.sock"
     # Bind a real UDS socket to create the file, then close immediately.
@@ -172,7 +172,9 @@ def test_stale_socket_cleanup_after_process_crash(tmp_path: Path) -> None:
         controllers=(),
         sidecars=(),
         transport="uds",
-        scope=instance_name,
+        host="127.0.0.1",
+        port=_free_tcp_port(),
+        scope=scope,
         state_dir=short_tmp / "state",
         runtime_dir=runtime_dir,
         readiness_timeout=30.0,

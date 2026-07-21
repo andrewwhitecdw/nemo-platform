@@ -375,9 +375,6 @@ class EmbeddedServiceHandle:
         return self.stop(timeout=timeout, force=force)
 
 
-ServiceHandle = DaemonServiceHandle
-
-
 def require_services_extra() -> None:
     if importlib.util.find_spec("pyleak") is not None:
         return
@@ -511,7 +508,7 @@ def run_services(
             os.close(lock_fd)
 
 
-def daemonize_services(config: ServiceRunConfig | None = None) -> ServiceHandle:
+def daemonize_services(config: ServiceRunConfig | None = None) -> DaemonServiceHandle:
     cfg = config or ServiceRunConfig()
     app_config = cfg.to_platform_app_config()
     require_services_extra()
@@ -576,7 +573,7 @@ def daemonize_services(config: ServiceRunConfig | None = None) -> ServiceHandle:
             _terminate_startup_process(proc)
 
 
-async def daemonize_services_async(config: ServiceRunConfig | None = None) -> ServiceHandle:
+async def daemonize_services_async(config: ServiceRunConfig | None = None) -> DaemonServiceHandle:
     return await asyncio.to_thread(daemonize_services, config)
 
 
@@ -607,7 +604,7 @@ async def start_embedded_services_async(config: ServiceRunConfig | None = None) 
     return start_embedded_services(config)
 
 
-def get_service_handle(config: ServiceRunConfig | None = None) -> ServiceHandle | None:
+def get_service_handle(config: ServiceRunConfig | None = None) -> DaemonServiceHandle | None:
     cfg = config or ServiceRunConfig()
     desc = process.read_descriptor(cfg.scope, base_dir=cfg.state_root)
     if desc is None or not process.is_instance_alive(cfg.scope, base_dir=cfg.state_root):
@@ -615,9 +612,9 @@ def get_service_handle(config: ServiceRunConfig | None = None) -> ServiceHandle 
     return DaemonServiceHandle.from_descriptor(desc)
 
 
-def list_service_handles(state_dir: str | Path | None = None) -> list[ServiceHandle]:
+def list_service_handles(state_dir: str | Path | None = None) -> list[DaemonServiceHandle]:
     state_root = Path(state_dir).expanduser() if state_dir is not None else default_state_root()
-    handles: list[ServiceHandle] = []
+    handles: list[DaemonServiceHandle] = []
     for info in process.list_instances(base_dir=state_root):
         if info.descriptor is not None and info.alive:
             handles.append(DaemonServiceHandle.from_descriptor(info.descriptor))

@@ -3,8 +3,13 @@
 
 """Local process lifecycle for ``nemo services``.
 
+In this module, "instance" is a local services process/resource, and "scope"
+is the stable key used for that instance's lock, descriptor, socket, and log
+paths.  The CLI exposes this key as ``--instance`` for compatibility, but
+internal code should use "scope" when referring to the key.
+
 Uses per-scope directories under ``$XDG_STATE_HOME/nmp/instances/``
-with flock-based liveness tracking.  Each scope directory contains:
+with flock-based liveness tracking. Each scope directory contains:
 
 - ``services.lock`` -- exclusive flock held for the process lifetime
 - ``instance.json``  -- descriptor with PID, port, services, etc.
@@ -86,7 +91,7 @@ def _find_git_root() -> str:
 _scope_prefix_cache: str | None = None
 
 
-def compute_scope(*, port: int, instance_name: str | None = None) -> str:
+def compute_scope(*, port: int, explicit_scope: str | None = None) -> str:
     """Compute the local services scope.
 
     The default scope is ``sha1(git_toplevel_or_cwd)[:8]-<port>``.  Including
@@ -94,11 +99,11 @@ def compute_scope(*, port: int, instance_name: str | None = None) -> str:
     checkout use different TCP ports without sharing a lock, descriptor, or log
     directory.
 
-    Explicit instance names are validated and returned as-is, so they do not
-    encode the port.  Callers that pass an explicit name own its uniqueness.
+    Explicit scopes are validated and returned as-is, so they do not encode the
+    port.  Callers that pass an explicit scope own its uniqueness.
     """
-    if instance_name:
-        return validate_scope(instance_name)
+    if explicit_scope:
+        return validate_scope(explicit_scope)
     global _scope_prefix_cache  # noqa: PLW0603
     if _scope_prefix_cache is None:
         root = _find_git_root()
@@ -107,6 +112,7 @@ def compute_scope(*, port: int, instance_name: str | None = None) -> str:
 
 
 def instance_dir(scope: str, *, base_dir: Path | None = None) -> Path:
+    """Return the state directory for *scope*, creating it if needed."""
     d = _instances_dir(base_dir=base_dir) / validate_scope(scope)
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -381,17 +387,17 @@ def _is_log_file(path: Path) -> bool:
     return path.name == LOG_FILENAME or path.name.startswith(f"{LOG_FILENAME}.")
 
 
-def _iter_log_files(instance_dir_path: Path):
-    if not instance_dir_path.is_dir():
+def _iter_log_files(scope_dir_path: Path):
+    if not scope_dir_path.is_dir():
         return
-    for path in instance_dir_path.iterdir():
+    for path in scope_dir_path.iterdir():
         if path.is_file() and _is_log_file(path):
             yield path
 
 
-def _has_preservable_logs(instance_dir_path: Path) -> bool:
-    """Return True if *instance_dir_path* contains non-empty service log files."""
-    return any(path.stat().st_size > 0 for path in _iter_log_files(instance_dir_path))
+def _has_preservable_logs(scope_dir_path: Path) -> bool:
+    """Return True if *scope_dir_path* contains non-empty service log files."""
+    return any(path.stat().st_size > 0 for path in _iter_log_files(scope_dir_path))
 
 
 def is_removable_ghost(
@@ -400,17 +406,17 @@ def is_removable_ghost(
     base_dir: Path | None = None,
     descriptor: InstanceDescriptor | None = None,
 ) -> bool:
-    """True when a dead instance dir has no descriptor and no non-empty logs."""
+    """True when a dead scope directory has no descriptor and no non-empty logs."""
     if is_instance_alive(scope, base_dir=base_dir):
         return False
     if descriptor is not None:
         return False
-    instance_dir_path = _scope_dir(scope, base_dir=base_dir)
-    if not instance_dir_path.is_dir():
+    scope_dir_path = _scope_dir(scope, base_dir=base_dir)
+    if not scope_dir_path.is_dir():
         return False
-    if (instance_dir_path / DESCRIPTOR_FILENAME).exists():
+    if (scope_dir_path / DESCRIPTOR_FILENAME).exists():
         return False
-    return not _has_preservable_logs(instance_dir_path)
+    return not _has_preservable_logs(scope_dir_path)
 
 
 # ---------------------------------------------------------------------------
@@ -471,7 +477,7 @@ def list_instances(*, base_dir: Path | None = None) -> list[InstanceInfo]:
             try:
                 shutil.rmtree(child)
             except OSError:
-                logger.debug("Could not remove ghost instance dir %s", child, exc_info=True)
+                logger.debug("Could not remove ghost scope directory %s", child, exc_info=True)
             else:
                 continue
         results.append(InstanceInfo(scope=scope, alive=alive, descriptor=desc))
@@ -481,17 +487,17 @@ def list_instances(*, base_dir: Path | None = None) -> list[InstanceInfo]:
 def remove_instance(scope: str, *, base_dir: Path | None = None) -> bool:
     """Remove a scope directory.
 
-    Returns False if the instance did not exist or could not be removed.
+    Returns False if the scope directory did not exist or could not be removed.
     """
     scope = validate_scope(scope)
     if is_instance_alive(scope, base_dir=base_dir):
         raise InstanceStillRunningError(scope)
-    instance_dir_path = _scope_dir(scope, base_dir=base_dir)
-    if not instance_dir_path.is_dir():
+    scope_dir_path = _scope_dir(scope, base_dir=base_dir)
+    if not scope_dir_path.is_dir():
         return False
     with contextlib.suppress(OSError):
-        shutil.rmtree(instance_dir_path)
-    return not instance_dir_path.is_dir()
+        shutil.rmtree(scope_dir_path)
+    return not scope_dir_path.is_dir()
 
 
 def list_stopped_scopes(*, base_dir: Path | None = None) -> list[str]:

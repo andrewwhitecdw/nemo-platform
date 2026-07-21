@@ -124,7 +124,7 @@ def _effective_base_dir() -> str | None:
 
 def _find_sole_running_scope(base_dir: Path | None) -> str:
     """Return the only running scope for this working directory, or the default scope."""
-    prefix = compute_scope(port=0, instance_name=None).rsplit("-", 1)[0]
+    prefix = compute_scope(port=0).rsplit("-", 1)[0]
     running = [i for i in list_instances(base_dir=base_dir) if i.alive and i.scope.startswith(prefix + "-")]
     if len(running) == 1:
         return running[0].scope
@@ -218,7 +218,7 @@ def run_services(
     _require_services_extra()
     _warn_bind_all(host)
 
-    scope = compute_scope(port=port, instance_name=instance)
+    scope = compute_scope(port=port, explicit_scope=instance)
     base_dir_str = _effective_base_dir()
     base_dir = Path(base_dir_str) if base_dir_str else None
 
@@ -339,7 +339,7 @@ def start_services(
         raise typer.BadParameter("Cannot combine --controllers with --controller-group.")
     _warn_bind_all(host)
 
-    scope = compute_scope(port=port, instance_name=instance)
+    scope = compute_scope(port=port, explicit_scope=instance)
     base_dir_str = _effective_base_dir()
     base_dir = Path(base_dir_str) if base_dir_str else None
 
@@ -416,7 +416,7 @@ def stop_services_cmd(
       nemo services stop
       nemo services stop --timeout 60
     """
-    scope = compute_scope(port=port, instance_name=instance)
+    scope = compute_scope(port=port, explicit_scope=instance)
     base_dir_str = _effective_base_dir()
     base_dir = Path(base_dir_str) if base_dir_str else None
 
@@ -523,7 +523,7 @@ def restart_services(
 
     if instance is not None or port is not None:
         effective_scope_port = port if port is not None else _DEFAULT_PORT
-        scope = compute_scope(port=effective_scope_port, instance_name=instance)
+        scope = compute_scope(port=effective_scope_port, explicit_scope=instance)
     else:
         scope = _find_sole_running_scope(base_dir)
 
@@ -616,7 +616,7 @@ def status_services(
     ] = _DEFAULT_PORT,
 ) -> None:
     """Show status of the platform services instance for this scope."""
-    scope = compute_scope(port=port, instance_name=instance)
+    scope = compute_scope(port=port, explicit_scope=instance)
     base_dir_str = _effective_base_dir()
     base_dir = Path(base_dir_str) if base_dir_str else None
 
@@ -875,7 +875,7 @@ def logs_services(
       nemo services logs --path
       nemo services logs -n 100
     """
-    scope = compute_scope(port=port, instance_name=instance)
+    scope = compute_scope(port=port, explicit_scope=instance)
     base_dir_str = _effective_base_dir()
     base_dir = Path(base_dir_str) if base_dir_str else None
 

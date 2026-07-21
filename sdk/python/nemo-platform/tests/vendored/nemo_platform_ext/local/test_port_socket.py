@@ -133,12 +133,12 @@ def test_uds_socket_path_max_validation() -> None:
 def test_prepare_socket_removes_stale_socket(tmp_path: Path) -> None:
     """``_prepare_socket`` should remove a stale (unreachable) socket file
     and allow a new daemon to bind."""
-    instance_name = "stale2"
+    scope = "stale2"
     short_tmp = Path(tempfile.mkdtemp(prefix="nemo-"))
     runtime_dir = short_tmp / "run"
 
     # Create a stale socket file.
-    socket_dir = runtime_dir / instance_name
+    socket_dir = runtime_dir / scope
     socket_dir.mkdir(parents=True, exist_ok=True)
     stale_socket = socket_dir / "nemo-platform.sock"
     with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
@@ -149,7 +149,7 @@ def test_prepare_socket_removes_stale_socket(tmp_path: Path) -> None:
         mode=services.ServiceMode.DAEMON,
         services=("hello-world",),
         transport="uds",
-        scope=instance_name,
+        scope=scope,
         state_dir=short_tmp / "state",
         runtime_dir=runtime_dir,
     )

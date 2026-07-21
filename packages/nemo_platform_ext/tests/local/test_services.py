@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
 from pathlib import Path
@@ -16,7 +17,7 @@ from nemo_platform_ext.local.process import (
     DESCRIPTOR_FILENAME,
     InstanceDescriptor,
 )
-from nemo_platform_ext.local.services import ServiceHandle, ServiceRunConfig
+from nemo_platform_ext.local.services import ServiceRunConfig
 from nemo_platform_ext.local.transport import UDS_BASE_URL
 from nmp.platform_runner.config import (
     PlatformAppConfig,
@@ -28,6 +29,12 @@ from nmp.platform_runner.config import (
 
 def _allow_tmp_path_socket_paths(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(services, "_AF_UNIX_PATH_MAX_BYTES", 4096)
+
+
+def _free_tcp_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 
 def _embedded_handle() -> services.EmbeddedServiceHandle:
@@ -299,7 +306,9 @@ def test_prepare_socket_rejects_long_explicit_path_before_filesystem_or_probe(
 
 def test_run_services_prepares_socket_after_acquiring_lock(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _allow_tmp_path_socket_paths(monkeypatch)
-    cfg = ServiceRunConfig(scope="dev", state_dir=tmp_path / "state", runtime_dir=tmp_path / "run")
+    cfg = ServiceRunConfig(
+        scope="dev", port=_free_tcp_port(), state_dir=tmp_path / "state", runtime_dir=tmp_path / "run"
+    )
     events: list[str] = []
     real_acquire_lock = services.process.acquire_lock
 
@@ -329,7 +338,9 @@ def test_run_services_prepares_socket_after_acquiring_lock(monkeypatch: pytest.M
 
 def test_run_services_cleans_lock_when_socket_prepare_fails(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     _allow_tmp_path_socket_paths(monkeypatch)
-    cfg = ServiceRunConfig(scope="dev", state_dir=tmp_path / "state", runtime_dir=tmp_path / "run")
+    cfg = ServiceRunConfig(
+        scope="dev", port=_free_tcp_port(), state_dir=tmp_path / "state", runtime_dir=tmp_path / "run"
+    )
 
     with (
         patch("nemo_platform_ext.local.services.require_services_extra"),
@@ -350,6 +361,7 @@ def test_run_services_restores_env_and_closes_lock_when_descriptor_cleanup_fails
     _allow_tmp_path_socket_paths(monkeypatch)
     cfg = ServiceRunConfig(
         scope="dev",
+        port=_free_tcp_port(),
         state_dir=tmp_path / "state",
         runtime_dir=tmp_path / "run",
         data_dir=tmp_path / "data",
@@ -395,6 +407,7 @@ def test_run_services_foreground_serves_embedded_app(monkeypatch: pytest.MonkeyP
     cfg = ServiceRunConfig(
         mode=services.ServiceMode.EMBEDDED,
         scope="dev",
+        port=_free_tcp_port(),
         state_dir=tmp_path / "state",
         runtime_dir=tmp_path / "run",
     )
@@ -413,9 +426,9 @@ def test_run_services_foreground_serves_embedded_app(monkeypatch: pytest.MonkeyP
     assert serve_embedded.call_args.args[0] is app
 
 
-def test_service_handle_uds_client_uses_socket_transport(tmp_path: Path) -> None:
+def test_daemon_service_handle_uds_client_uses_socket_transport(tmp_path: Path) -> None:
     socket_path = tmp_path / "nemo-platform.sock"
-    handle = ServiceHandle(
+    handle = services.DaemonServiceHandle(
         scope="dev",
         transport="uds",
         socket_path=socket_path,
@@ -810,6 +823,7 @@ def test_run_services_serves_embedded_app_with_socket_path(monkeypatch: pytest.M
         services=["entities"],
         controllers=["jobs"],
         scope="dev",
+        port=_free_tcp_port(),
         state_dir=tmp_path / "state",
         runtime_dir=tmp_path / "run",
     )
@@ -842,7 +856,9 @@ def test_run_services_cleans_lock_when_log_path_resolution_fails(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     _allow_tmp_path_socket_paths(monkeypatch)
-    cfg = ServiceRunConfig(scope="dev", state_dir=tmp_path / "state", runtime_dir=tmp_path / "run")
+    cfg = ServiceRunConfig(
+        scope="dev", port=_free_tcp_port(), state_dir=tmp_path / "state", runtime_dir=tmp_path / "run"
+    )
 
     with (
         patch("nemo_platform_ext.local.services.require_services_extra"),
@@ -860,6 +876,7 @@ def test_run_services_restores_data_dir_and_lock_when_descriptor_write_fails(
     _allow_tmp_path_socket_paths(monkeypatch)
     cfg = ServiceRunConfig(
         scope="dev",
+        port=_free_tcp_port(),
         state_dir=tmp_path / "state",
         runtime_dir=tmp_path / "run",
         data_dir=tmp_path / "data",
@@ -879,7 +896,9 @@ def test_run_services_restores_data_dir_and_lock_when_descriptor_write_fails(
 
 def test_run_services_restores_existing_data_dir(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _allow_tmp_path_socket_paths(monkeypatch)
-    cfg = ServiceRunConfig(scope="dev", state_dir=tmp_path / "state", runtime_dir=tmp_path / "run")
+    cfg = ServiceRunConfig(
+        scope="dev", port=_free_tcp_port(), state_dir=tmp_path / "state", runtime_dir=tmp_path / "run"
+    )
     monkeypatch.setenv("NMP_DATA_DIR", "/shell/data")
 
     with (
@@ -892,8 +911,8 @@ def test_run_services_restores_existing_data_dir(tmp_path: Path, monkeypatch: py
     assert os.environ["NMP_DATA_DIR"] == "/shell/data"
 
 
-def test_service_handle_tcp_client_uses_tcp_base_url(tmp_path: Path) -> None:
-    handle = ServiceHandle(
+def test_daemon_service_handle_tcp_client_uses_tcp_base_url(tmp_path: Path) -> None:
+    handle = services.DaemonServiceHandle(
         scope="dev",
         transport="tcp",
         socket_path=None,
@@ -913,8 +932,8 @@ def test_service_handle_tcp_client_uses_tcp_base_url(tmp_path: Path) -> None:
     sdk.assert_called_once_with(timeout=12, base_url="http://localhost:9090")
 
 
-def test_service_handle_uds_client_requires_socket_path(tmp_path: Path) -> None:
-    handle = ServiceHandle(
+def test_daemon_service_handle_uds_client_requires_socket_path(tmp_path: Path) -> None:
+    handle = services.DaemonServiceHandle(
         scope="dev",
         transport="uds",
         socket_path=None,
