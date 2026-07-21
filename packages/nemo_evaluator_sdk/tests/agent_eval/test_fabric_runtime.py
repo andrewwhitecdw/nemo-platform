@@ -819,5 +819,121 @@ def test_with_skill_returns_independent_copy() -> None:
 
     # A new instance is returned; the original is untouched.
     assert treated is not base
-    assert base._skill is None
-    assert treated._skill is skill
+    assert base._skills == []
+    assert treated._skills == [skill]
+
+
+def test_with_skills_returns_independent_copy_of_the_set() -> None:
+    from nemo_evaluator_sdk.agent_eval.runtimes.fabric.skills import AgentSkill
+
+    base = fabric_runtime.FabricAgentRuntime(config=_HERMES_CONFIG, model="m", work_root="/tmp/x")
+    skills = [
+        AgentSkill(name="docx", directory=Path("/skills/docx")),
+        AgentSkill(name="pptx", directory=Path("/skills/pptx")),
+    ]
+
+    treated = base.with_skills(skills)
+
+    # A new instance carries the whole set (baseline = with_skills([])); the original is untouched.
+    assert treated is not base
+    assert base._skills == []
+    assert treated._skills == skills
+
+
+def test_with_skills_rejects_duplicate_names() -> None:
+    from nemo_evaluator_sdk.agent_eval.runtimes.fabric.skills import AgentSkill
+
+    base = fabric_runtime.FabricAgentRuntime(config=_HERMES_CONFIG, work_root="/tmp/x")
+    dupes = [AgentSkill(name="docx", directory=Path("/a/docx")), AgentSkill(name="docx", directory=Path("/b/docx"))]
+
+    # Two bundles claiming the same <name>/ would collide when staged, so it is rejected up front.
+    with pytest.raises(ValueError, match="duplicate skill name"):
+        base.with_skills(dupes)
+
+
+def test_constructor_rejects_duplicate_skill_names(tmp_path: Path) -> None:
+    from nemo_evaluator_sdk.agent_eval.runtimes.fabric.skills import AgentSkill
+
+    # Same name, distinct source directories — still a <name>/ bundle collision; fail before any run.
+    dup_a = AgentSkill.from_directory(_skill_bundle(tmp_path / "a", name="docx"))
+    dup_b = AgentSkill.from_directory(_skill_bundle(tmp_path / "b", name="docx"))
+
+    with pytest.raises(ValueError, match="duplicate skill name"):
+        fabric_runtime.FabricAgentRuntime(config=_CONFIG, work_root=tmp_path / "fabric", skills=[dup_a, dup_b])
+
+
+def test_constructor_rejects_both_skill_and_skills() -> None:
+    from nemo_evaluator_sdk.agent_eval.runtimes.fabric.skills import AgentSkill
+
+    one = AgentSkill(name="docx", directory=Path("/skills/docx"))
+    with pytest.raises(ValueError, match="either `skill=` or `skills=`"):
+        fabric_runtime.FabricAgentRuntime(config=_CONFIG, work_root="/tmp/x", skill=one, skills=[one])
+
+
+@pytest.mark.asyncio
+async def test_fabric_runtime_multiple_native_skills_merge_into_single_overlay(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # LAB hands the agent all of its skills on every task. A native harness must stage each skill into its
+    # own <name>/ bundle and list them ALL in ONE overlay — Fabric applies profile skills.paths last-wins,
+    # so a per-skill overlay would silently drop all but the last.
+    from nemo_evaluator_sdk.agent_eval.runtimes.fabric.skills import AgentSkill
+
+    def handler(agent: Any, kwargs: dict[str, Any]) -> _FakeResult:
+        return _FakeResult(status="succeeded", output={"response": "ok"})
+
+    client_cls = _install_fake_fabric(monkeypatch, handler)
+    skills = [AgentSkill.from_directory(_skill_bundle(tmp_path, name=name)) for name in ("docx", "pptx", "xlsx")]
+    runtime = fabric_runtime.FabricAgentRuntime(config=_HERMES_CONFIG, work_root=tmp_path / "fabric", skills=skills)
+
+    trials = await runtime.run_tasks([_TASK])
+
+    # Exactly one native skills overlay reaches client.run, listing every staged <name>/ bundle in order.
+    overlays = [p for p in client_cls.recorded[0]["profiles"] if p.name == "eval_skill"]
+    assert len(overlays) == 1
+    paths = overlays[0].mapping["skills"]["paths"]
+    assert [Path(p).name for p in paths] == ["docx", "pptx", "xlsx"]
+    # Each bundle is staged on disk under its own <name>/ dir with its SKILL.md.
+    for path in paths:
+        assert (Path(path) / "SKILL.md").is_file()
+    # One provenance per skill is stamped for the A/B diff; the single-skill `skill` field is None (multi).
+    provs = trials[0].metadata["skills"]
+    assert [prov["name"] for prov in provs] == ["docx", "pptx", "xlsx"]
+    assert all(prov["mode"] == "native" for prov in provs)
+    assert trials[0].metadata["skill"] is None
+
+
+@pytest.mark.asyncio
+async def test_fabric_runtime_multiple_codex_skills_each_staged_then_excluded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Codex self-discovers each bundle from .agents/skills/<name>/ in its workspace during the run; all are
+    # then removed before the workspace is exposed as evidence so they don't read as agent output.
+    from nemo_evaluator_sdk.agent_eval.runtimes.fabric.skills import AgentSkill
+
+    names = ("docx", "pptx", "xlsx")
+    seen: dict[str, bool] = {}
+
+    def handler(agent: Any, kwargs: dict[str, Any]) -> _FakeResult:
+        workspace = Path(agent.environment.workspace)
+        seen["all_present_during_run"] = all(
+            (workspace / ".agents" / "skills" / name / "SKILL.md").is_file() for name in names
+        )
+        return _FakeResult(status="succeeded", output={"response": "ok"})
+
+    client_cls = _install_fake_fabric(monkeypatch, handler)
+    skills = [AgentSkill.from_directory(_skill_bundle(tmp_path, name=name)) for name in names]
+    runtime = fabric_runtime.FabricAgentRuntime(config=_CONFIG, work_root=tmp_path / "fabric", skills=skills)
+
+    trials = await runtime.run_tasks([_TASK])
+
+    # Every bundle was discoverable at its own .agents/skills/<name>/ path during the run...
+    assert seen["all_present_during_run"] is True
+    # ...then all removed (with the emptied .agents parent) before the workspace is exposed as evidence.
+    workspace = next((tmp_path / "fabric").glob("*/000000-task-1/workspace"))
+    assert not (workspace / ".agents").exists()
+    # Codex mode emits no overlay; one provenance per skill records the injection.
+    assert "eval_skill" not in [p.name for p in client_cls.recorded[0]["profiles"]]
+    provs = trials[0].metadata["skills"]
+    assert [prov["name"] for prov in provs] == list(names)
+    assert all(prov["mode"] == "codex_skills_dir" for prov in provs)

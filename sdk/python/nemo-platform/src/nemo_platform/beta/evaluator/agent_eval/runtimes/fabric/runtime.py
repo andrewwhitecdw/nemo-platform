@@ -41,7 +41,8 @@ from nemo_platform.beta.evaluator.agent_eval.runtimes.fabric.skills import (
     SKILL_MODE_CODEX_SKILLS_DIR,
     AgentSkill,
     SkillProvenance,
-    install_skill,
+    install_skills,
+    require_unique_skill_names,
     resolve_skill_mode,
 )
 from nemo_platform.beta.evaluator.agent_eval.tasks import AgentEvalRunConfig, AgentEvalTask
@@ -129,6 +130,7 @@ class FabricAgentRuntime:
         capture_trajectory: bool = True,
         runtime_name: str = _RUNTIME_NAME,
         skill: AgentSkill | None = None,
+        skills: Sequence[AgentSkill] | None = None,
     ) -> None:
         self._config = config
         self._profiles = list(profiles or [])
@@ -138,19 +140,37 @@ class FabricAgentRuntime:
         self._timeout_s = timeout_s
         self._capture_trajectory = capture_trajectory
         self._runtime_name = runtime_name
-        self._skill = skill
+        # A runtime injects a *set* of skills (LAB, for one, hands the agent all of its skills on every
+        # task). ``skill=`` is retained for single-skill callers; ``skills=`` supplies the set. They are
+        # mutually exclusive to avoid an ambiguous "both were given" state.
+        if skill is not None and skills is not None:
+            raise ValueError("pass either `skill=` or `skills=`, not both")
+        resolved_skills = list(skills) if skills is not None else ([skill] if skill is not None else [])
+        require_unique_skill_names(resolved_skills)
+        self._skills = resolved_skills
+
+    def with_skills(self, skills: Sequence[AgentSkill]) -> FabricAgentRuntime:
+        """Return a copy of this runtime configured with ``skills``; ``self`` is not modified.
+
+        Lets an A/B eval run the same taskset with and without a skill set by deriving both runtimes from
+        one configured instance (baseline = ``with_skills([])``, treated = ``with_skills(the_skills)``), so
+        they differ in exactly the injected skills and nothing else. Skill names must be unique (their
+        ``<name>/`` bundles would otherwise collide). A shallow copy suffices — the shared fields are
+        immutable config/paths.
+        """
+        resolved = list(skills)
+        require_unique_skill_names(resolved)
+        clone = copy.copy(self)
+        clone._skills = resolved
+        return clone
 
     def with_skill(self, skill: AgentSkill | None) -> FabricAgentRuntime:
-        """Return a copy of this runtime with the skill replaced; ``self`` is not modified.
+        """Return a copy of this runtime with a single skill (or none); ``self`` is not modified.
 
-        Lets an A/B eval run the same taskset with and without a skill by deriving both runtimes from
-        one configured instance (baseline = ``with_skill(None)``, treated = ``with_skill(the_skill)``),
-        so they differ in exactly the skill and nothing else. A shallow copy suffices — the shared
-        fields are immutable config/paths.
+        Thin wrapper over :meth:`with_skills` for the single-skill A/B case (baseline = ``with_skill(None)``,
+        treated = ``with_skill(the_skill)``).
         """
-        clone = copy.copy(self)
-        clone._skill = skill
-        return clone
+        return self.with_skills([skill] if skill is not None else [])
 
     async def run_tasks(
         self,
@@ -193,14 +213,14 @@ class FabricAgentRuntime:
         # rather than silently run a skill-free trial mislabeled as "with skill", which would corrupt an
         # A/B comparison. Only touched when a skill is set, so the no-skill path is unaffected.
         skill_mode: str | None = None
-        if self._skill is not None:
+        if self._skills:
             skill_mode = self._resolve_skill_mode(client, agent_config, base_profiles)
             if skill_mode is None:
                 adapter_id = agent_config.harness.adapter_id
                 raise RuntimeError(
-                    f"FabricAgentRuntime received a skill but adapter {adapter_id!r} has no known "
+                    f"FabricAgentRuntime received one or more skills but adapter {adapter_id!r} has no known "
                     "skill-injection strategy: Fabric does not route skills to it natively and it is not a "
-                    "codex harness. Use a skills-native or codex harness, or drop the skill."
+                    "codex harness. Use a skills-native or codex harness, or drop the skills."
                 )
 
         semaphore = asyncio.Semaphore(resolved_config.parallelism)
@@ -273,27 +293,28 @@ class FabricAgentRuntime:
         # downloads), so it is offloaded off the shared event loop.
         workspace_dir = evidence_dir / _WORKSPACE_SUBDIR
         workspace_dir.mkdir(parents=True, exist_ok=True)
-        skill_provenance: SkillProvenance | None = None
+        skill_provenances: list[SkillProvenance] = []
         try:
             # Stage seed files into the workspace for their on-disk side effect; the prompt is the task
             # instruction only, so the returned paths are unused.
             await asyncio.to_thread(seed_workspace, workspace_dir, task.inputs.get(SEED_FILES_INPUT_KEY))
 
-            # Inject the skill (if any) for this task. A native harness gets a per-task ``skills`` profile
-            # overlay; codex self-injection stages the bundle into the workspace and emits no overlay.
-            # Provenance is stamped on the trial for the A/B diff. Blocking file I/O, off the event loop.
+            # Inject the skill set (if any) for this task. A native harness gets ONE ``skills`` profile
+            # overlay listing every staged bundle; codex self-injection stages each bundle into the
+            # workspace and emits no overlay. One provenance per skill is stamped on the trial for the A/B
+            # diff. Blocking file I/O, off the event loop.
             skill_profiles: list[FabricProfileConfig] = []
-            if self._skill is not None and skill_mode is not None:
+            if self._skills and skill_mode is not None:
                 installation = await asyncio.to_thread(
-                    install_skill,
-                    skill=self._skill,
+                    install_skills,
+                    skills=self._skills,
                     adapter_id=agent_config.harness.adapter_id,
                     mode=skill_mode,
                     workspace_dir=workspace_dir,
                     skill_stage_dir=(evidence_dir / _SKILL_SUBDIR).resolve(),
                     existing_skill_paths=self._existing_skill_paths(),
                 )
-                skill_provenance = installation.provenance
+                skill_provenances = installation.provenances
                 skill_profiles = [FabricProfileConfig.from_mapping(p) for p in installation.profiles]
 
             task_config = self._compose_config(agent_config, evidence_dir, workspace_dir)
@@ -316,17 +337,28 @@ class FabricAgentRuntime:
                 timeout=self._timeout_s,
             )
         except TimeoutError as exc:
-            return self._failed_trial(task, evidence_dir, exc, extra_metadata={"skill": skill_provenance})
+            return self._failed_trial(task, evidence_dir, exc, extra_metadata=self._skill_metadata(skill_provenances))
         except Exception as exc:  # noqa: BLE001 - a task failure must not abort the whole run
-            return self._failed_trial(task, evidence_dir, exc, extra_metadata={"skill": skill_provenance})
+            return self._failed_trial(task, evidence_dir, exc, extra_metadata=self._skill_metadata(skill_provenances))
 
-        # Codex self-injection staged the bundle *inside* the workspace so the harness could discover it.
-        # Now that the run is done (and captured in the trajectory), remove it before the workspace is
+        # Codex self-injection staged each bundle *inside* the workspace so the harness could discover it.
+        # Now that the run is done (and captured in the trajectory), remove them before the workspace is
         # exposed as filesystem evidence — otherwise the injected files read as agent output and skew
         # workspace-reading metrics (a treated run with no agent-created files would look non-empty).
-        if skill_mode == SKILL_MODE_CODEX_SKILLS_DIR and skill_provenance is not None:
-            await asyncio.to_thread(_remove_injected_bundle, workspace_dir, skill_provenance["location"])
-        return self._to_trial(task, result, evidence_dir, workspace_dir, skill_provenance=skill_provenance)
+        if skill_mode == SKILL_MODE_CODEX_SKILLS_DIR:
+            for provenance in skill_provenances:
+                await asyncio.to_thread(_remove_injected_bundle, workspace_dir, provenance["location"])
+        return self._to_trial(task, result, evidence_dir, workspace_dir, skill_provenances=skill_provenances)
+
+    @staticmethod
+    def _skill_metadata(provenances: list[SkillProvenance]) -> dict[str, Any]:
+        """Trial-metadata fields describing the injected skill set (the A/B provenance).
+
+        ``skills`` is the full list of injected-skill provenances (empty = baseline). ``skill`` keeps the
+        historical single-provenance field — the lone provenance for a one-skill run, else ``None`` — so
+        single-skill consumers (e.g. ``SkillUsedMetric``) and existing trials keep working unchanged.
+        """
+        return {"skill": provenances[0] if len(provenances) == 1 else None, "skills": provenances}
 
     def _to_trial(
         self,
@@ -335,7 +367,7 @@ class FabricAgentRuntime:
         evidence_dir: Path,
         workspace_dir: Path,
         *,
-        skill_provenance: SkillProvenance | None = None,
+        skill_provenances: list[SkillProvenance] | None = None,
     ) -> AgentEvalTrial:
         # Persist the full normalized Fabric result so graders (and debugging) can see the raw
         # envelope, and expose it as an evidence descriptor.
@@ -349,8 +381,8 @@ class FabricAgentRuntime:
             "adapter_kind": result.adapter_kind,
             "invocation_id": result.invocation_id,
             "agent_model": self._model,
-            # Skill provenance (name + content hash + injection mode) for the A/B diff; None baseline.
-            "skill": skill_provenance,
+            # Skill provenance (name + content hash + injection mode) for the A/B diff.
+            **self._skill_metadata(skill_provenances or []),
         }
 
         if result.status != "succeeded":
