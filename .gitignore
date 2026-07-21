@@ -154,3 +154,8 @@ docs/helm/index.mdx
 .act-variables
 .act-secrets
 
+data/lab-source/
+data/lab-harbor-suite/
+artifacts/
+results/
+artifacts/
