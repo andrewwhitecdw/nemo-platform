@@ -30,7 +30,7 @@ def set_verbose(verbose: bool) -> None:
     VERBOSE = verbose
 
 
-def print_verbose(message: str, style: str = None) -> None:
+def print_verbose(message: str, style: Optional[str] = None) -> None:
     """Print message only if verbose mode is enabled."""
     if VERBOSE:
         console.print(message, style=style)
@@ -304,7 +304,7 @@ def build_schema_tree(spec: dict) -> Tuple[dict, set]:
     # Second pass: build the dependency tree
     referenced_schemas = set()  # Track all schemas that are referenced somewhere
 
-    def add_to_tree(schema_name: str, visited: set = None):
+    def add_to_tree(schema_name: str, visited: Optional[set] = None):
         if visited is None:
             visited = set()
 
@@ -374,7 +374,7 @@ def build_schema_tree(spec: dict) -> Tuple[dict, set]:
     return tree, unused_schemas
 
 
-def print_schema_tree(tree: dict, current: str = None, level: int = 0, visited: set = None):
+def print_schema_tree(tree: dict, current: Optional[str] = None, level: int = 0, visited: Optional[set] = None):
     """Print the schema tree in a tree-like structure."""
     if visited is None:
         visited = set()
